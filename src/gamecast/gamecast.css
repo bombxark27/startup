@@ -34,7 +34,7 @@
     transform: rotate(180deg);
 }
 
-/* Live game updates */
+/* Live updates */
 .gamecast-page .game-updates {
     padding-left: 1.4rem;
     margin-bottom: 0;
@@ -48,7 +48,7 @@
 .gamecast-page .game-score {
     display: flex;
     flex-wrap: wrap;
-    column-gap: 2rem;
+    gap: 0.5rem 2rem;
 }
 
 /* Game controls */
@@ -68,8 +68,9 @@
     transform: none;
 }
 
-/* Reset button */
-.gamecast-page .game-controls .reset-game {
+/* Reset and secondary buttons */
+.gamecast-page .game-controls .reset-game,
+.gamecast-page .secondary-button {
     background: var(--navy-900);
 }
 
@@ -77,5 +78,37 @@
 .gamecast-page .game-hint {
     color: var(--muted);
     font-size: 0.88rem;
-    margin: 1rem 0 0;
+    margin: 1rem 0;
+}
+
+/* Game setup form */
+.gamecast-page .game-setup-form {
+    max-width: 550px;
+    margin-top: 1rem;
+}
+
+.gamecast-page .game-setup-form .setup-field {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.35rem;
+    margin-bottom: 1rem;
+}
+
+.gamecast-page .setup-field label {
+    font-weight: 600;
+}
+
+/* Setup buttons */
+.gamecast-page .game-setup-form .setup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0;
+}
+
+/* Form validation */
+.gamecast-page .game-setup-error {
+    color: #b42318;
+    font-weight: 600;
 }
