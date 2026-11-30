@@ -1,21 +1,35 @@
 
-.stats-page section table tbody tr:hover {
+/* Stats tables and history list */
+.stats-page .stats-table-wrap {
+    overflow-x: auto;
+    margin: 0.75rem 0 1.25rem;
+}
+
+.stats-page .stats-table-wrap table {
+    width: 100%;
+}
+
+.stats-page .stats-table-wrap th,
+.stats-page .stats-table-wrap td {
+    padding: 0.65rem;
+}
+
+.stats-page .stats-table-wrap button {
+    white-space: nowrap;
+}
+
+.stats-page .stats-table-wrap tbody tr:hover {
     background: var(--blue-100);
 }
 
-.stats-page section table tbody tr:hover td {
+.stats-page .stats-table-wrap tbody tr:hover td {
     background: transparent;
-}
-
-/* Allow stats tables to scroll on smaller screens */
-.stats-page .stats-table-wrap {
-    overflow-x: auto;
 }
 
 .stats-page .stats-note {
     color: var(--muted);
 }
 
-.stats-page table {
-    width: 100%;
+.stats-page section + section {
+    margin-top: 1.5rem;
 }

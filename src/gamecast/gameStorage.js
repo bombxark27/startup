@@ -1,10 +1,13 @@
 
-const KEY = 'disctrack.gamecast.v3';
-const PREVIOUS_KEY = 'disctrack.gamecast.v2';
-const FIRST_KEY = 'disctrack.gamecast.v1';
+ // Temporary browser storage until we have a backend and database.
+const STORAGE_KEY = 'disctrack.games.v4';
+const V3_KEY = 'disctrack.gamecast.v3';
+const V2_KEY = 'disctrack.gamecast.v2';
+const V1_KEY = 'disctrack.gamecast.v1';
 
-// Default game used when no saved game exists.
 export const initialGame = {
+  id: 'demo',
+  createdAt: null,
   teamOne: 'Team White',
   teamTwo: 'Team Black',
   location: 'Provo, UT',
@@ -22,121 +25,163 @@ export const initialGame = {
   nextPlayerId: 1,
 };
 
-// Validate the common game fields.
-function validBase(game) {
-  return game &&
-    typeof game.teamOne === 'string' && game.teamOne.trim() &&
-    typeof game.teamTwo === 'string' && game.teamTwo.trim() &&
-    game.teamOne.trim().toLowerCase() !==
-      game.teamTwo.trim().toLowerCase() &&
-    typeof game.location === 'string' &&
-    Number.isInteger(game.teamOneScore) &&
-    game.teamOneScore >= 0 &&
-    Number.isInteger(game.teamTwoScore) &&
-    game.teamTwoScore >= 0 &&
-    [game.teamOne, game.teamTwo].includes(game.possession) &&
-    ['In Progress', 'Final'].includes(game.status) &&
-    Number.isInteger(game.nextEventId) &&
-    game.nextEventId >= 1 &&
-    Array.isArray(game.updates) &&
-    game.updates.every(
-      event =>
-        Number.isInteger(event?.id) &&
-        typeof event.text === 'string'
-    );
+function makeId() {
+  return typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
 }
 
-// Phase 4 adds player statistics.
+// Validate browser data before putting it into React state.
 function validGame(game) {
-  return validBase(game) &&
-    Number.isInteger(game.nextPlayerId) &&
-    game.nextPlayerId >= 1 &&
-    Array.isArray(game.players) &&
-    game.players.every(player =>
+  return game !== null && typeof game === 'object' &&
+    typeof game.id === 'string' && game.id.length > 0 &&
+    typeof game.teamOne === 'string' && game.teamOne.trim() &&
+    typeof game.teamTwo === 'string' && game.teamTwo.trim() &&
+    game.teamOne.trim().toLowerCase() !== game.teamTwo.trim().toLowerCase() &&
+    typeof game.location === 'string' &&
+    Number.isInteger(game.teamOneScore) && game.teamOneScore >= 0 &&
+    Number.isInteger(game.teamTwoScore) && game.teamTwoScore >= 0 &&
+    [game.teamOne, game.teamTwo].includes(game.possession) &&
+    ['In Progress', 'Final'].includes(game.status) &&
+    Number.isInteger(game.nextEventId) && game.nextEventId >= 1 &&
+    Array.isArray(game.updates) && game.updates.every(
+      event => Number.isInteger(event?.id) && typeof event.text === 'string'
+    ) &&
+    Number.isInteger(game.nextPlayerId) && game.nextPlayerId >= 1 &&
+    Array.isArray(game.players) && game.players.every(player =>
       Number.isInteger(player?.id) &&
-      typeof player.name === 'string' &&
-      player.name.trim() &&
+      typeof player.name === 'string' && player.name.trim() &&
       [1, 2].includes(player.team) &&
-      ['goals', 'assists', 'turnovers'].every(
-        stat =>
-          Number.isInteger(player[stat]) &&
-          player[stat] >= 0
+      ['goals', 'assists', 'turnovers'].every(stat =>
+        Number.isInteger(player[stat]) && player[stat] >= 0
       )
     );
 }
 
-// Retrieve the current game from localStorage.
-export function loadGame() {
+function upgradeOldGame(game) {
+  return {
+    ...game,
+    id: makeId(),
+    createdAt: null, // Older versions never recorded the game date.
+    players: game.players || [],
+    nextPlayerId: game.nextPlayerId || 1,
+  };
+}
+
+// Add or replace a saved snapshot, using a stable game ID.
+export function addToHistory(history, game) {
+  if (game.id === 'demo') return history;
+
+  const snapshot = {
+    ...game,
+    archivedAt: new Date().toISOString(),
+    players: game.players.map(player => ({ ...player })),
+    updates: game.updates.map(update => ({ ...update })),
+  };
+
+  return [snapshot, ...history.filter(item => item.id !== game.id)];
+}
+
+export function loadSession() {
   try {
-    const stored = localStorage.getItem(KEY);
-
+    const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      const game = JSON.parse(stored);
-
-      if (validGame(game)) {
-        return game;
+      const session = JSON.parse(stored);
+      if (
+        session && validGame(session.currentGame) &&
+        Array.isArray(session.history) && session.history.every(validGame)
+      ) {
+        return session;
       }
     }
 
-    // Migrate a game saved during Phase 3.
-    const previous = localStorage.getItem(PREVIOUS_KEY);
-
-    if (previous) {
-      const game = JSON.parse(previous);
-
-      if (validBase(game)) {
+    // Convert the Phase 4 active game to the new session format.
+    const v3 = localStorage.getItem(V3_KEY);
+    if (v3) {
+      const previous = JSON.parse(v3);
+      const upgraded = upgradeOldGame(previous);
+      if (validGame(upgraded)) {
         return {
-          ...game,
-          players: [],
-          nextPlayerId: 1,
+          currentGame: upgraded,
+          history: upgraded.status === 'Final'
+            ? addToHistory([], upgraded) : [],
         };
       }
     }
 
-    // Support the original Phase 2 format.
-    const first = localStorage.getItem(FIRST_KEY);
+    // Keep custom team names and scores from Phase 3.
+    const v2 = localStorage.getItem(V2_KEY);
+    if (v2) {
+      const upgraded = upgradeOldGame(JSON.parse(v2));
+      if (validGame(upgraded)) {
+        return {
+          currentGame: upgraded,
+          history: upgraded.status === 'Final'
+            ? addToHistory([], upgraded) : [],
+        };
+      }
+    }
 
-    if (first) {
-      const game = JSON.parse(first);
-
-      const migrated = {
+    // Convert the original Phase 2 score format if needed.
+    const v1 = localStorage.getItem(V1_KEY);
+    if (v1) {
+      const previous = JSON.parse(v1);
+      const upgraded = {
         ...initialGame,
-        teamOneScore: game.whiteScore,
-        teamTwoScore: game.blackScore,
-        possession: game.possession,
-        status: game.status,
-        nextEventId: game.nextEventId,
-        updates: game.updates,
+        id: makeId(),
+        teamOneScore: previous.whiteScore,
+        teamTwoScore: previous.blackScore,
+        possession: previous.possession,
+        status: previous.status,
+        nextEventId: previous.nextEventId,
+        updates: previous.updates,
       };
-
-      if (validGame(migrated)) {
-        return migrated;
+      if (validGame(upgraded)) {
+        return {
+          currentGame: upgraded,
+          history: upgraded.status === 'Final'
+            ? addToHistory([], upgraded) : [],
+        };
       }
     }
   } catch (error) {
-    console.warn('Could not load saved game:', error);
+    console.warn('Could not load DiscTrack games:', error);
   }
 
-  return initialGame;
+  return { currentGame: initialGame, history: [] };
 }
 
-// Save changes to the current game.
-export function saveGame(game) {
+export function saveSession(session) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(game));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   } catch (error) {
-    console.warn('Could not save game:', error);
+    console.warn('Could not save DiscTrack games:', error);
   }
 }
 
-// Add a new event to the play-by-play history.
+export function createGame(teamOne, teamTwo, location) {
+  return {
+    ...initialGame,
+    id: makeId(),
+    createdAt: new Date().toISOString(),
+    teamOne,
+    teamTwo,
+    location,
+    teamOneScore: 0,
+    teamTwoScore: 0,
+    possession: teamOne,
+    status: 'In Progress',
+    nextEventId: 2,
+    updates: [{ id: 1, text: `New game started: ${teamOne} vs ${teamTwo}.` }],
+    players: [],
+    nextPlayerId: 1,
+  };
+}
+
 export function addUpdate(game, text) {
   return {
     ...game,
     nextEventId: game.nextEventId + 1,
-    updates: [
-      { id: game.nextEventId, text },
-      ...game.updates,
-    ],
+    updates: [{ id: game.nextEventId, text }, ...game.updates],
   };
 }
