@@ -1,162 +1,160 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  initialGame,
+  loadGame,
+  saveGame,
+  addUpdate,
+} from './gameStorage';
 import './gamecast.css';
 
-// Version 2 adds custom team names and game locations.
-const STORAGE_KEY = 'disctrack.gamecast.v2';
-const OLD_STORAGE_KEY = 'disctrack.gamecast.v1';
+// Reusable scoring controls for either team.
+function ScoreControl({
+  teamName,
+  teamNumber,
+  players,
+  disabled,
+  onScore,
+}) {
+  const [scorerId, setScorerId] = useState('');
+  const [assistId, setAssistId] = useState('');
 
-// Default demonstration game
-const initialGame = {
-  teamOne: 'Team White',
-  teamTwo: 'Team Black',
-  location: 'Provo, UT',
-  teamOneScore: 6,
-  teamTwoScore: 7,
-  possession: 'Team Black',
-  status: 'In Progress',
-  nextEventId: 4,
-  updates: [
-    { id: 3, text: 'Team White scored! Score is now 6-7.' },
-    { id: 2, text: 'Joe recorded an assist.' },
-    { id: 1, text: 'Team Black gained possession.' },
-  ],
-};
+  // Clear selections when the player roster changes.
+  useEffect(() => {
+    setScorerId('');
+    setAssistId('');
+  }, [players]);
 
-// Check saved game data before using it
-function isValidGame(game) {
-  return (
-    game !== null &&
-    typeof game === 'object' &&
-    typeof game.teamOne === 'string' &&
-    game.teamOne.trim().length > 0 &&
-    typeof game.teamTwo === 'string' &&
-    game.teamTwo.trim().length > 0 &&
-    game.teamOne.trim().toLowerCase() !==
-      game.teamTwo.trim().toLowerCase() &&
-    typeof game.location === 'string' &&
-    Number.isInteger(game.teamOneScore) &&
-    game.teamOneScore >= 0 &&
-    Number.isInteger(game.teamTwoScore) &&
-    game.teamTwoScore >= 0 &&
-    [game.teamOne, game.teamTwo].includes(game.possession) &&
-    ['In Progress', 'Final'].includes(game.status) &&
-    Number.isInteger(game.nextEventId) &&
-    game.nextEventId >= 1 &&
-    Array.isArray(game.updates) &&
-    game.updates.every(
-      (update) =>
-        update !== null &&
-        typeof update === 'object' &&
-        Number.isInteger(update.id) &&
-        typeof update.text === 'string'
-    )
-  );
-}
-
-// Load game data from localStorage
-function loadGame() {
-  try {
-    const savedGame = localStorage.getItem(STORAGE_KEY);
-
-    if (savedGame !== null) {
-      const parsed = JSON.parse(savedGame);
-
-      if (isValidGame(parsed)) {
-        return parsed;
-      }
-    }
-
-    // Load and convert games saved during Phase 2
-    const oldGame = localStorage.getItem(OLD_STORAGE_KEY);
-
-    if (oldGame !== null) {
-      const previous = JSON.parse(oldGame);
-
-      const migrated = {
-        ...initialGame,
-        teamOneScore: previous.whiteScore,
-        teamTwoScore: previous.blackScore,
-        possession: previous.possession,
-        status: previous.status,
-        nextEventId: previous.nextEventId,
-        updates: previous.updates,
-      };
-
-      if (isValidGame(migrated)) {
-        return migrated;
-      }
-    }
-  } catch (error) {
-    console.warn('Unable to load saved game:', error);
+  function score() {
+    onScore(teamNumber, scorerId, assistId);
+    setScorerId('');
+    setAssistId('');
   }
 
-  return initialGame;
-}
+  return (
+    <div className="score-control">
+      <h4>{teamName}</h4>
 
-// Add an event to the play-by-play history
-function addUpdate(game, text) {
-  return {
-    ...game,
-    nextEventId: game.nextEventId + 1,
-    updates: [
-      { id: game.nextEventId, text },
-      ...game.updates,
-    ],
-  };
+      <label>
+        Goal scorer (optional)
+        <select
+          value={scorerId}
+          disabled={disabled}
+          onChange={(event) => {
+            setScorerId(event.target.value);
+            setAssistId('');
+          }}
+        >
+          <option value="">Unassigned</option>
+          {players.map((player) => (
+            <option key={player.id} value={player.id}>
+              {player.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label>
+        Assist (optional)
+        <select
+          value={assistId}
+          disabled={disabled || !scorerId}
+          onChange={(event) => setAssistId(event.target.value)}
+        >
+          <option value="">No recorded assist</option>
+          {players
+            .filter((player) => String(player.id) !== scorerId)
+            .map((player) => (
+              <option key={player.id} value={player.id}>
+                {player.name}
+              </option>
+            ))}
+        </select>
+      </label>
+
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={score}
+      >
+        {teamName} Scores
+      </button>
+    </div>
+  );
 }
 
 export function Gamecast() {
   const [game, setGame] = useState(loadGame);
 
-  // State for the new game form
+  // Game setup state
   const [showSetup, setShowSetup] = useState(false);
   const [teamOneInput, setTeamOneInput] = useState('');
   const [teamTwoInput, setTeamTwoInput] = useState('');
   const [locationInput, setLocationInput] = useState('Provo, UT');
   const [formError, setFormError] = useState('');
 
+  // Player roster state
+  const [playerName, setPlayerName] = useState('');
+  const [playerTeam, setPlayerTeam] = useState('1');
+  const [playerError, setPlayerError] = useState('');
+
+  // Turnover tracking state
+  const [turnoverPlayerId, setTurnoverPlayerId] = useState('');
+
   const isFinished = game.status === 'Final';
 
-  // Automatically save game changes
+  const teamOnePlayers = useMemo(
+    () => game.players.filter((player) => player.team === 1),
+    [game.players]
+  );
+
+  const teamTwoPlayers = useMemo(
+    () => game.players.filter((player) => player.team === 2),
+    [game.players]
+  );
+
+  const possessionTeam =
+    game.possession === game.teamOne ? 1 : 2;
+
+  const possessionPlayers = game.players.filter(
+    (player) => player.team === possessionTeam
+  );
+
+  // Save whenever game state changes.
   useEffect(() => {
-    try {
-      localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(game)
-      );
-    } catch (error) {
-      console.warn('Unable to save game:', error);
-    }
+    saveGame(game);
   }, [game]);
 
-  // Create a new game using the form inputs
+  // Reset turnover selection when possession changes.
+  useEffect(() => {
+    setTurnoverPlayerId('');
+  }, [game.possession]);
+
+  // Start a new matchup.
   function startNewGame(event) {
     event.preventDefault();
 
     const teamOne = teamOneInput.trim();
     const teamTwo = teamTwoInput.trim();
-    const location = locationInput.trim();
 
-    // Validate team names
     if (!teamOne || !teamTwo) {
-      setFormError('Please enter a name for both teams.');
+      setFormError('Enter both team names.');
       return;
     }
 
     if (teamOne.toLowerCase() === teamTwo.toLowerCase()) {
-      setFormError('Choose different names for the two teams.');
+      setFormError('Team names must be different.');
       return;
     }
 
-    const newGame = {
+    setGame({
+      ...initialGame,
       teamOne,
       teamTwo,
-      location: location || 'Location not specified',
+      location: locationInput.trim() || 'Location not specified',
       teamOneScore: 0,
       teamTwoScore: 0,
       possession: teamOne,
-      status: 'In Progress',
       nextEventId: 2,
       updates: [
         {
@@ -164,53 +162,142 @@ export function Gamecast() {
           text: `New game started: ${teamOne} vs ${teamTwo}.`,
         },
       ],
-    };
+      players: [],
+      nextPlayerId: 1,
+    });
 
-    setGame(newGame);
-
-    // Close and clear the setup form
     setShowSetup(false);
-    setFormError('');
     setTeamOneInput('');
     setTeamTwoInput('');
+    setFormError('');
+    setPlayerName('');
+    setPlayerError('');
+    setTurnoverPlayerId('');
   }
 
-  // Record a point for either team
-  function recordScore(teamNumber) {
+  // Add a player to the selected team.
+  function addPlayer(event) {
+    event.preventDefault();
+
+    const name = playerName.trim();
+    const team = Number(playerTeam);
+
+    if (!name) {
+      setPlayerError('Enter a player name.');
+      return;
+    }
+
+    // Prevent duplicate names on the same team.
+    if (
+      game.players.some(
+        (player) =>
+          player.team === team &&
+          player.name.toLowerCase() === name.toLowerCase()
+      )
+    ) {
+      setPlayerError('That player is already on this team.');
+      return;
+    }
+
+    if (isFinished) return;
+
+    setGame((current) => ({
+      ...current,
+      nextPlayerId: current.nextPlayerId + 1,
+      players: [
+        ...current.players,
+        {
+          id: current.nextPlayerId,
+          name,
+          team,
+          goals: 0,
+          assists: 0,
+          turnovers: 0,
+        },
+      ],
+    }));
+
+    setPlayerName('');
+    setPlayerError('');
+  }
+
+  // Record a score and credit the relevant players.
+  function recordScore(teamNumber, scorerId, assistId) {
     setGame((current) => {
       if (current.status === 'Final') return current;
 
-      const scoringTeam =
+      const scorer = current.players.find(
+        (player) =>
+          player.id === Number(scorerId) &&
+          player.team === teamNumber
+      );
+
+      const assister =
+        scorer &&
+        current.players.find(
+          (player) =>
+            player.id === Number(assistId) &&
+            player.team === teamNumber &&
+            player.id !== scorer.id
+        );
+
+      const team =
         teamNumber === 1 ? current.teamOne : current.teamTwo;
 
-      const otherTeam =
-        teamNumber === 1 ? current.teamTwo : current.teamOne;
+      const next = {
+        ...current,
 
-      const teamOneScore =
-        current.teamOneScore + (teamNumber === 1 ? 1 : 0);
+        teamOneScore:
+          current.teamOneScore + (teamNumber === 1 ? 1 : 0),
 
-      const teamTwoScore =
-        current.teamTwoScore + (teamNumber === 2 ? 1 : 0);
+        teamTwoScore:
+          current.teamTwoScore + (teamNumber === 2 ? 1 : 0),
+
+        possession:
+          teamNumber === 1 ? current.teamTwo : current.teamOne,
+
+        players: current.players.map((player) => ({
+          ...player,
+
+          goals:
+            player.goals +
+            (player.id === scorer?.id ? 1 : 0),
+
+          assists:
+            player.assists +
+            (player.id === assister?.id ? 1 : 0),
+        })),
+      };
+
+      const details = scorer
+        ? `${scorer.name} scored${
+            assister ? ` (assist: ${assister.name})` : ''
+          }`
+        : `${team} scored`;
 
       return addUpdate(
-        {
-          ...current,
-          teamOneScore,
-          teamTwoScore,
-          possession: otherTeam,
-        },
-        `${scoringTeam} scored! Score is now ${teamOneScore}-${teamTwoScore}.`
+        next,
+        `${details}! Score: ${next.teamOneScore}-${next.teamTwoScore}.`
       );
     });
   }
 
-  // Switch possession when a turnover occurs
+  // Record a turnover and credit the responsible player.
   function recordTurnover() {
     setGame((current) => {
       if (current.status === 'Final') return current;
 
+      const offenseTeam =
+        current.possession === current.teamOne ? 1 : 2;
+
+      const player = current.players.find(
+        (item) =>
+          item.id === Number(turnoverPlayerId) &&
+          item.team === offenseTeam
+      );
+
       const otherTeam =
-        current.possession === current.teamOne
+        offenseTeam === 1
           ? current.teamTwo
           : current.teamOne;
 
@@ -218,30 +305,39 @@ export function Gamecast() {
         {
           ...current,
           possession: otherTeam,
+
+          players: current.players.map((item) => ({
+            ...item,
+            turnovers:
+              item.turnovers +
+              (item.id === player?.id ? 1 : 0),
+          })),
         },
-        `${current.possession} turned it over. ${otherTeam} gained possession.`
+        `${
+          player ? player.name : current.possession
+        } turned it over. ${otherTeam} gained possession.`
       );
     });
+
+    setTurnoverPlayerId('');
   }
 
-  // End the current game
   function finishGame() {
-    setGame((current) => {
-      if (current.status === 'Final') return current;
-
-      return addUpdate(
-        {
-          ...current,
-          status: 'Final',
-        },
-        'The game has ended.'
-      );
-    });
+    setGame((current) =>
+      current.status === 'Final'
+        ? current
+        : addUpdate(
+            { ...current, status: 'Final' },
+            'The game has ended.'
+          )
+    );
   }
 
-  // Restore the original demonstration
   function resetGame() {
     setGame(initialGame);
+    setTurnoverPlayerId('');
+    setPlayerName('');
+    setPlayerError('');
     setFormError('');
   }
 
@@ -249,14 +345,14 @@ export function Gamecast() {
     <main className="gamecast-page">
       <h2>Gamecast</h2>
 
-      {/* Game setup */}
+      {/* Game Setup */}
       <section>
         <h3>Game Setup</h3>
 
         <button
           type="button"
           onClick={() => {
-            setShowSetup((current) => !current);
+            setShowSetup((value) => !value);
             setFormError('');
           }}
         >
@@ -269,18 +365,14 @@ export function Gamecast() {
             onSubmit={startNewGame}
           >
             <p className="game-hint">
-              Starting a new game replaces the current saved
-              game. Previous games are not archived yet.
+              A new game replaces the current saved game.
+              Games are not archived yet.
             </p>
 
             <div className="setup-field">
-              <label htmlFor="team-one-name">
-                First team
-              </label>
-
+              <label htmlFor="team-one-name">First team</label>
               <input
                 id="team-one-name"
-                type="text"
                 value={teamOneInput}
                 onChange={(event) =>
                   setTeamOneInput(event.target.value)
@@ -292,13 +384,9 @@ export function Gamecast() {
             </div>
 
             <div className="setup-field">
-              <label htmlFor="team-two-name">
-                Second team
-              </label>
-
+              <label htmlFor="team-two-name">Second team</label>
               <input
                 id="team-two-name"
-                type="text"
                 value={teamTwoInput}
                 onChange={(event) =>
                   setTeamTwoInput(event.target.value)
@@ -313,10 +401,8 @@ export function Gamecast() {
               <label htmlFor="game-location">
                 Location (optional)
               </label>
-
               <input
                 id="game-location"
-                type="text"
                 value={locationInput}
                 onChange={(event) =>
                   setLocationInput(event.target.value)
@@ -327,19 +413,13 @@ export function Gamecast() {
             </div>
 
             {formError && (
-              <p
-                className="game-setup-error"
-                role="alert"
-              >
+              <p role="alert" className="game-setup-error">
                 {formError}
               </p>
             )}
 
             <div className="setup-actions">
-              <button type="submit">
-                Start Game
-              </button>
-
+              <button type="submit">Start Game</button>
               <button
                 type="button"
                 className="secondary-button"
@@ -355,18 +435,13 @@ export function Gamecast() {
         )}
       </section>
 
-      {/* Game information */}
+      {/* Game Information */}
       <section>
-        <h3>
-          {game.teamOne} vs {game.teamTwo}
-        </h3>
-
+        <h3>{game.teamOne} vs {game.teamTwo}</h3>
         <p>Location: {game.location}</p>
-
         <p>
           Game Status: <strong>{game.status}</strong>
         </p>
-
         <p>
           Possession:{' '}
           <strong>
@@ -379,22 +454,90 @@ export function Gamecast() {
 
       <hr />
 
-      {/* Live game updates */}
+      {/* Player Rosters */}
+      <section>
+        <h3>Team Rosters</h3>
+
+        <form className="roster-form" onSubmit={addPlayer}>
+          <label>
+            Team
+            <select
+              value={playerTeam}
+              disabled={isFinished}
+              onChange={(event) =>
+                setPlayerTeam(event.target.value)
+              }
+            >
+              <option value="1">{game.teamOne}</option>
+              <option value="2">{game.teamTwo}</option>
+            </select>
+          </label>
+
+          <label>
+            Player name
+            <input
+              value={playerName}
+              disabled={isFinished}
+              maxLength={32}
+              onChange={(event) =>
+                setPlayerName(event.target.value)
+              }
+              placeholder="e.g. Alex"
+              required
+            />
+          </label>
+
+          <button type="submit" disabled={isFinished}>
+            Add Player
+          </button>
+        </form>
+
+        {playerError && (
+          <p role="alert" className="game-setup-error">
+            {playerError}
+          </p>
+        )}
+
+        <div className="roster-list">
+          {[
+            { name: game.teamOne, players: teamOnePlayers },
+            { name: game.teamTwo, players: teamTwoPlayers },
+          ].map((team) => (
+            <div key={team.name}>
+              <h4>{team.name}</h4>
+
+              {team.players.length ? (
+                <ul>
+                  {team.players.map((player) => (
+                    <li key={player.id}>{player.name}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="game-hint">
+                  No players added yet.
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <hr />
+
+      {/* Play-by-Play */}
       <section>
         <h3>Live Game Updates</h3>
 
         <ul className="game-updates" aria-live="polite">
           {game.updates.map((update) => (
-            <li key={update.id}>
-              {update.text}
-            </li>
+            <li key={update.id}>{update.text}</li>
           ))}
         </ul>
       </section>
 
       <hr />
 
-      {/* Game field */}
+      {/* Game Field */}
       <section>
         <h3>Game Field</h3>
 
@@ -407,25 +550,21 @@ export function Gamecast() {
               <td></td>
               <th rowSpan="5">End Zone</th>
             </tr>
-
             <tr>
               <td>●</td>
               <td></td>
               <td>●</td>
             </tr>
-
             <tr>
               <td></td>
               <td>○</td>
               <td></td>
             </tr>
-
             <tr>
               <td>●</td>
               <td></td>
               <td>●</td>
             </tr>
-
             <tr>
               <td></td>
               <td></td>
@@ -443,48 +582,78 @@ export function Gamecast() {
 
         <div className="game-score" aria-live="polite">
           <p>
-            {game.teamOne}: <strong>{game.teamOneScore}</strong>
+            {game.teamOne}:{' '}
+            <strong>{game.teamOneScore}</strong>
           </p>
-
           <p>
-            {game.teamTwo}: <strong>{game.teamTwoScore}</strong>
+            {game.teamTwo}:{' '}
+            <strong>{game.teamTwoScore}</strong>
           </p>
         </div>
       </section>
 
-      {/* Game controls */}
+      {/* Game Controls */}
       <section>
         <h3>Game Controls</h3>
+
+        <div className="score-controls">
+          <ScoreControl
+            teamName={game.teamOne}
+            teamNumber={1}
+            players={teamOnePlayers}
+            disabled={isFinished}
+            onScore={recordScore}
+          />
+
+          <ScoreControl
+            teamName={game.teamTwo}
+            teamNumber={2}
+            players={teamTwoPlayers}
+            disabled={isFinished}
+            onScore={recordScore}
+          />
+        </div>
+
+        {/* Turnover Tracking */}
+        <div className="turnover-control">
+          <label>
+            Turnover by (optional)
+            <select
+              value={turnoverPlayerId}
+              disabled={isFinished}
+              onChange={(event) =>
+                setTurnoverPlayerId(event.target.value)
+              }
+            >
+              <option value="">
+                Unassigned ({game.possession})
+              </option>
+
+              {possessionPlayers.map((player) => (
+                <option
+                  value={player.id}
+                  key={player.id}
+                >
+                  {player.name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <button
+            type="button"
+            disabled={isFinished}
+            onClick={recordTurnover}
+          >
+            Record Turnover
+          </button>
+        </div>
 
         <div className="game-controls">
           <button
             type="button"
-            onClick={() => recordScore(1)}
             disabled={isFinished}
-          >
-            {game.teamOne} Scores
-          </button>
-
-          <button
-            type="button"
-            onClick={() => recordScore(2)}
-            disabled={isFinished}
-          >
-            {game.teamTwo} Scores
-          </button>
-
-          <button
-            type="button"
-            onClick={recordTurnover}
-            disabled={isFinished}
-          >
-            Record Turnover
-          </button>
-
-          <button
-            type="button"
             onClick={finishGame}
-            disabled={isFinished}
           >
             End Game
           </button>
@@ -499,15 +668,15 @@ export function Gamecast() {
         </div>
 
         <p className="game-hint">
-          Game data is saved in this browser.
-          Reset Demo restores the original
-          Team White vs Team Black example.
+          Select players to credit individual stats, or leave
+          them unassigned to record team-only events.
+          Game changes are saved in this browser.
         </p>
       </section>
 
       <hr />
 
-      {/* Weather placeholder */}
+      {/* Weather Placeholder */}
       <section>
         <h3>Game Weather</h3>
         <p>Temperature: --°F</p>

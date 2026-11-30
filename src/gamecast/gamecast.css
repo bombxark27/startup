@@ -34,7 +34,7 @@
     transform: rotate(180deg);
 }
 
-/* Live updates */
+/* Game updates and scoreboard */
 .gamecast-page .game-updates {
     padding-left: 1.4rem;
     margin-bottom: 0;
@@ -44,7 +44,6 @@
     margin-top: 0.5rem;
 }
 
-/* Scoreboard */
 .gamecast-page .game-score {
     display: flex;
     flex-wrap: wrap;
@@ -68,20 +67,18 @@
     transform: none;
 }
 
-/* Reset and secondary buttons */
 .gamecast-page .game-controls .reset-game,
 .gamecast-page .secondary-button {
     background: var(--navy-900);
 }
 
-/* Helper text */
 .gamecast-page .game-hint {
     color: var(--muted);
     font-size: 0.88rem;
     margin: 1rem 0;
 }
 
-/* Game setup form */
+/* Create Game form */
 .gamecast-page .game-setup-form {
     max-width: 550px;
     margin-top: 1rem;
@@ -95,11 +92,6 @@
     margin-bottom: 1rem;
 }
 
-.gamecast-page .setup-field label {
-    font-weight: 600;
-}
-
-/* Setup buttons */
 .gamecast-page .game-setup-form .setup-actions {
     display: flex;
     flex-wrap: wrap;
@@ -107,8 +99,60 @@
     margin-bottom: 0;
 }
 
-/* Form validation */
 .gamecast-page .game-setup-error {
     color: #b42318;
     font-weight: 600;
+}
+
+/* Phase 4: rosters and player stats */
+.gamecast-page .roster-form,
+.gamecast-page .score-controls,
+.gamecast-page .turnover-control,
+.gamecast-page .roster-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.gamecast-page .roster-form label,
+.gamecast-page .score-control label,
+.gamecast-page .turnover-control label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    font-weight: 600;
+}
+
+.gamecast-page .score-control {
+    flex: 1 1 240px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.6rem;
+    background: var(--navy-50);
+}
+
+.gamecast-page .score-control h4 {
+    margin: 0;
+}
+
+.gamecast-page .score-control select,
+.gamecast-page .roster-form select,
+.gamecast-page .roster-form input,
+.gamecast-page .turnover-control select {
+    width: 100%;
+    max-width: 320px;
+    min-width: 0;
+}
+
+.gamecast-page .roster-list > div {
+    min-width: 160px;
+}
+
+.gamecast-page .roster-list ul {
+    margin-bottom: 0;
 }

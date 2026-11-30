@@ -1,7 +1,21 @@
+
 .stats-page section table tbody tr:hover {
     background: var(--blue-100);
 }
 
 .stats-page section table tbody tr:hover td {
     background: transparent;
+}
+
+/* Allow stats tables to scroll on smaller screens */
+.stats-page .stats-table-wrap {
+    overflow-x: auto;
+}
+
+.stats-page .stats-note {
+    color: var(--muted);
+}
+
+.stats-page table {
+    width: 100%;
 }
