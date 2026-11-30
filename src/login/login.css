@@ -10,12 +10,74 @@
 
 .auth-layout > h1 {
     margin: 0;
-    max-width: 14ch;
+    max-width: 15ch;
 }
 
-.auth-layout form {
+.auth-layout .auth-panel {
     width: 100%;
     max-width: none;
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+}
+
+.auth-panel h2 {
+    color: var(--navy-950);
+    margin-bottom: 0.75rem;
+}
+
+.auth-panel label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+}
+
+.auth-panel input {
+    margin-bottom: 0.75rem;
+}
+
+.auth-panel button {
+    display: block;
+    width: 100%;
+    margin: 0.5rem 0 0;
+}
+
+.auth-panel .auth-secondary {
+    background: var(--navy-900);
+}
+
+.auth-panel .auth-action-link {
+    display: block;
+    padding: 0.75rem 1rem;
+    text-align: center;
+    border-radius: 0.6rem;
+    background: var(--navy-700);
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+}
+
+.auth-panel .auth-action-link:hover {
+    background: var(--navy-900);
+}
+
+.auth-panel .auth-explanation,
+.auth-panel .auth-disclaimer {
+    color: var(--muted);
+}
+
+.auth-panel .auth-disclaimer {
+    margin-top: 1rem;
+    margin-bottom: 0;
+    font-size: 0.88rem;
+}
+
+.auth-panel .auth-error {
+    color: #b42318;
+    font-weight: 600;
 }
 
 @media (max-width: 760px) {
