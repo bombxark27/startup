@@ -155,12 +155,6 @@ export function Login({ user, onLogin, onLogout }) {
               : 'Back to demo login'}
           </button>
 
-          <p className="auth-disclaimer">
-            This is a mock login for React Part 2.
-            No password or real account is used.
-            Demo users on this browser share saved games.
-            Real authentication comes in a later deliverable.
-          </p>
         </form>
       )}
     </main>
