@@ -1,6 +1,6 @@
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { GameWeather } from './gameWeather';
 import {
   initialGame, loadSession, saveSession,
   createGame, addUpdate, addToHistory,
@@ -383,13 +383,7 @@ export function Gamecast() {
       </section>
       <hr />
 
-      <section>
-        <h3>Game Weather</h3>
-        <p>Temperature: --°F</p>
-        <p>Conditions: --</p>
-        <p>Wind: -- mph</p>
-        <p>Precipitation: --%</p>
-      </section>
+      <GameWeather location={game.location} />
     </main>
   );
 }
