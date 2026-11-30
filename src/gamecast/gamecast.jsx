@@ -1,8 +1,11 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './gamecast.css';
 
-// Mock game data
+// Local storage key for saving the game
+const STORAGE_KEY = 'disctrack.gamecast.v1';
+
+// Default mock game data
 const initialGame = {
   whiteScore: 6,
   blackScore: 7,
@@ -16,7 +19,51 @@ const initialGame = {
   ],
 };
 
-// Add a new event to the play-by-play history
+// Check whether saved game data is valid
+function isValidGame(game) {
+  return (
+    game !== null &&
+    typeof game === 'object' &&
+    Number.isInteger(game.whiteScore) &&
+    game.whiteScore >= 0 &&
+    Number.isInteger(game.blackScore) &&
+    game.blackScore >= 0 &&
+    ['Team White', 'Team Black'].includes(game.possession) &&
+    ['In Progress', 'Final'].includes(game.status) &&
+    Number.isInteger(game.nextEventId) &&
+    game.nextEventId >= 1 &&
+    Array.isArray(game.updates) &&
+    game.updates.every(
+      (update) =>
+        update !== null &&
+        typeof update === 'object' &&
+        Number.isInteger(update.id) &&
+        typeof update.text === 'string'
+    )
+  );
+}
+
+// Load saved game data when the component initializes
+function loadGame() {
+  try {
+    const savedGame = localStorage.getItem(STORAGE_KEY);
+
+    if (savedGame !== null) {
+      const parsedGame = JSON.parse(savedGame);
+
+      if (isValidGame(parsedGame)) {
+        return parsedGame;
+      }
+    }
+  } catch (error) {
+    console.warn('Unable to load saved game:', error);
+  }
+
+  // Use default data if nothing was saved
+  return initialGame;
+}
+
+// Add a new event to the game history
 function addUpdate(game, text) {
   return {
     ...game,
@@ -29,9 +76,23 @@ function addUpdate(game, text) {
 }
 
 export function Gamecast() {
-  const [game, setGame] = useState(initialGame);
+
+  // Initialize state using previously saved data
+  const [game, setGame] = useState(loadGame);
 
   const isFinished = game.status === 'Final';
+
+  // Save game information whenever game state changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify(game)
+      );
+    } catch (error) {
+      console.warn('Unable to save game:', error);
+    }
+  }, [game]);
 
   // Record a point for either team
   function recordScore(team) {
@@ -91,7 +152,7 @@ export function Gamecast() {
     });
   }
 
-  // Reset the demonstration
+  // Reset game to the original demo state
   function resetGame() {
     setGame(initialGame);
   }
@@ -232,8 +293,9 @@ export function Gamecast() {
         </div>
 
         <p className="game-hint">
-          Demo only: changes reset when you leave or reload
-          this page. Saving games comes next.
+          Game data is automatically saved in this browser.
+          Refreshing the page will not erase your progress.
+          Use Reset Demo to restore the starting game.
         </p>
       </section>
 
