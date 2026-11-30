@@ -1,5 +1,37 @@
+.stats-page .stats-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.8rem;
+    margin: 1rem 0;
+}
 
-/* Stats tables and history list */
+.stats-page .stats-filters label {
+    display: flex;
+    flex: 1 1 170px;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-weight: 600;
+}
+
+.stats-page .stats-filters input,
+.stats-page .stats-filters select {
+    width: 100%;
+    min-width: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.stats-page .stats-filters input:focus-visible,
+.stats-page .stats-filters select:focus-visible {
+    outline: 3px solid var(--ice-blue);
+}
+
+/* Responsive tables */
+
 .stats-page .stats-table-wrap {
     overflow-x: auto;
     margin: 0.75rem 0 1.25rem;
@@ -18,16 +50,83 @@
     white-space: nowrap;
 }
 
-.stats-page .stats-table-wrap tbody tr:hover {
+.stats-page .stats-table-wrap tbody tr:hover,
+.stats-page .stats-table-wrap tbody tr.selected-game {
     background: var(--blue-100);
 }
 
-.stats-page .stats-table-wrap tbody tr:hover td {
+.stats-page .stats-table-wrap tbody tr:hover td,
+.stats-page .stats-table-wrap tbody tr.selected-game td {
     background: transparent;
 }
 
 .stats-page .stats-note {
     color: var(--muted);
+    font-size: 0.92rem;
+}
+
+/* Details heading */
+
+.stats-page .stats-heading-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 0.8rem;
+}
+
+.stats-page .stats-heading-row h3 {
+    margin: 0;
+}
+
+/* Game summary cards */
+
+.stats-page .stats-summary {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(160px, 1fr)
+    );
+    gap: 0.75rem;
+    margin: 1rem 0 1.5rem;
+}
+
+.stats-page .stats-summary > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    border-radius: 0.65rem;
+    background: var(--navy-50);
+}
+
+.stats-page .stats-summary span {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.stats-page .stats-summary strong {
+    color: var(--navy-950);
+    font-size: 1.5rem;
+}
+
+/* Expandable play-by-play */
+
+.stats-page .stats-events {
+    border-top: 1px solid var(--line);
+    padding-top: 0.8rem;
+}
+
+.stats-page .stats-events summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+
+.stats-page .stats-events ul {
+    margin-top: 0.75rem;
+    padding-left: 1.4rem;
 }
 
 .stats-page section + section {
