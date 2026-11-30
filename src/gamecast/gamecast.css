@@ -1,3 +1,4 @@
+
 .gamecast-page .game-field {
     width: 100%;
     max-width: 760px;
@@ -31,4 +32,50 @@
     border: 2px solid rgba(255,255,255,0.8);
     writing-mode: vertical-rl;
     transform: rotate(180deg);
+}
+
+/* Live game updates */
+.gamecast-page .game-updates {
+    padding-left: 1.4rem;
+    margin-bottom: 0;
+}
+
+.gamecast-page .game-updates li + li {
+    margin-top: 0.5rem;
+}
+
+/* Scoreboard */
+.gamecast-page .game-score {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2rem;
+}
+
+/* Game controls */
+.gamecast-page .game-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.gamecast-page .game-controls button {
+    margin: 0;
+}
+
+.gamecast-page .game-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Reset button */
+.gamecast-page .game-controls .reset-game {
+    background: var(--navy-900);
+}
+
+/* Helper text */
+.gamecast-page .game-hint {
+    color: var(--muted);
+    font-size: 0.88rem;
+    margin: 1rem 0 0;
 }

@@ -107,7 +107,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Components** - I converted my original HTML pages into React components. I created separate components for Login, Gamecast, Stats, and About, each with its own CSS file. The main App component handles the shared header, navigation, and footer.
 - [x] **Router** - I used React Router to connect all my components. I set up routes for Login, Gamecast, Stats, and About and used NavLink for the navigation bar. This allows users to switch between pages without reloading the website.
 
-<!--
+
 ## 🚀 React part 2: Reactivity deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -116,6 +116,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [ ] **All functionality implemented or mocked out** - I did not complete this part of the deliverable.
 - [ ] **Hooks** - I did not complete this part of the deliverable.
 
+<!--
 ## 🚀 Service deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
