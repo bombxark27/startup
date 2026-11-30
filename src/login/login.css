@@ -1,18 +1,49 @@
-
 .auth-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+    grid-template-columns:
+        minmax(0, 1.2fr) minmax(280px, 0.8fr);
     align-items: center;
     gap: clamp(1.5rem, 5vw, 4rem);
     width: min(1200px, calc(100% - 2rem));
     margin: 2rem auto;
 }
 
-.auth-layout > h1 {
-    margin: 0;
+/* Home page introduction */
+.auth-layout .auth-intro h1 {
+    margin: 0 0 1rem;
     max-width: 15ch;
+    color: var(--navy-950);
+    font-size: clamp(2rem, 4vw, 3.1rem);
+    line-height: 1.2;
 }
 
+.auth-layout .auth-intro p {
+    max-width: 52ch;
+}
+
+.auth-layout .auth-creator {
+    font-weight: 600;
+    color: var(--navy-900);
+}
+
+/* Prominent GitHub repository link */
+.auth-layout .auth-github-link {
+    display: inline-block;
+    padding: 0.75rem 1rem;
+    border-radius: 0.6rem;
+    background: var(--navy-900);
+    color: white;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+.auth-layout .auth-github-link:hover,
+.auth-layout .auth-github-link:focus-visible {
+    background: var(--navy-950);
+    color: white;
+}
+
+/* Authentication panel */
 .auth-layout .auth-panel {
     width: 100%;
     max-width: none;
@@ -80,13 +111,14 @@
     font-weight: 600;
 }
 
+/* Responsive design */
 @media (max-width: 760px) {
     .auth-layout {
         grid-template-columns: 1fr;
         gap: 1.25rem;
     }
 
-    .auth-layout > h1 {
+    .auth-layout .auth-intro h1 {
         max-width: 18ch;
     }
 }

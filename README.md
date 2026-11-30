@@ -112,9 +112,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **All functionality implemented or mocked out** - I did not complete this part of the deliverable.
-- [ ] **Hooks** - I did not complete this part of the deliverable.
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **All functionality implemented or mocked out** - Implemented interactive game creation, team scoring, possession tracking, player rosters, goals, assists, turnovers, game history, and searchable statistics. Mocked authentication with localStorage, weather with an asynchronous sample-data service, and WebSocket-style updates with setInterval. Game joining and multiplayer game rooms still need a mock or a documented scope adjustment.
+- [x] **Hooks** - Used useState for reactive game data, user sessions, forms, filters, weather, and simulated messages. Used useEffect for localStorage persistence, weather requests, lifecycle cleanup, and simulated message intervals. Also used useMemo, useCallback, useRef, and component props where appropriate.
 
 <!--
 ## 🚀 Service deliverable
