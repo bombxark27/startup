@@ -1,23 +1,31 @@
-
 import React, { useEffect, useState } from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './app.css';
 
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom';
+import {
+  BrowserRouter,
+  NavLink,
+  Route,
+  Routes,
+} from 'react-router-dom';
+
 import { Login } from './login/login';
 import { Gamecast } from './gamecast/gamecast';
 import { Stats } from './stats/stats';
+import { Rooms } from './rooms/rooms';
 import { About } from './about/about';
 
 const USER_KEY = 'disctrack.demoUser.v1';
 
-// This is a mock browser session, not a secure login.
+// Mock browser session, not secure authentication.
 function loadDemoUser() {
   try {
     const saved = localStorage.getItem(USER_KEY);
+
     if (!saved) return null;
 
     const user = JSON.parse(saved);
+
     if (
       user &&
       typeof user.name === 'string' &&
@@ -36,11 +44,14 @@ function loadDemoUser() {
 export default function App() {
   const [user, setUser] = useState(loadDemoUser);
 
-  // Store only the public display name. No password is saved.
+  // Persist the demo user session.
   useEffect(() => {
     try {
       if (user) {
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
+        localStorage.setItem(
+          USER_KEY,
+          JSON.stringify(user)
+        );
       } else {
         localStorage.removeItem(USER_KEY);
       }
@@ -60,6 +71,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="body">
+
+        {/* Header and navigation */}
         <header className="site-header">
           <div className="header-content">
             <h1>DiscTrack</h1>
@@ -67,21 +80,41 @@ export default function App() {
             <nav aria-label="Main navigation">
               <menu>
                 <li>
-                  <NavLink to="/">Home</NavLink>
+                  <NavLink to="/">
+                    Home
+                  </NavLink>
                 </li>
+
                 <li>
-                  <NavLink to="/gamecast">Gamecast</NavLink>
+                  <NavLink to="/gamecast">
+                    Gamecast
+                  </NavLink>
                 </li>
+
                 <li>
-                  <NavLink to="/stats">Stats</NavLink>
+                  <NavLink to="/stats">
+                    Stats
+                  </NavLink>
                 </li>
+
                 <li>
-                  <NavLink to="/about">About</NavLink>
+                  <NavLink to="/rooms">
+                    Rooms
+                  </NavLink>
+                </li>
+
+                <li>
+                  <NavLink to="/about">
+                    About
+                  </NavLink>
                 </li>
 
                 {user && (
                   <li>
-                    <NavLink to="/" onClick={handleLogout}>
+                    <NavLink
+                      to="/"
+                      onClick={handleLogout}
+                    >
                       Log Out
                     </NavLink>
                   </li>
@@ -89,7 +122,10 @@ export default function App() {
               </menu>
             </nav>
 
-            <div className="pb-2 text-white" aria-live="polite">
+            <div
+              className="pb-2 text-white"
+              aria-live="polite"
+            >
               {user
                 ? `Demo user: ${user.name}`
                 : 'Demo mode: not signed in'}
@@ -97,6 +133,7 @@ export default function App() {
           </div>
         </header>
 
+        {/* Application routes */}
         <Routes>
           <Route
             path="/"
@@ -120,18 +157,32 @@ export default function App() {
           />
 
           <Route
+            path="/rooms"
+            element={<Rooms user={user} />}
+          />
+
+          <Route
             path="/about"
             element={<About />}
           />
 
-          <Route path="*" element={<NotFound />} />
+          <Route
+            path="*"
+            element={<NotFound />}
+          />
         </Routes>
 
+        {/* Footer */}
         <footer>
           <div className="container-fluid">
             <span>Shan Leung-Choi</span>
+
             <div>
-              <a href="https://github.com/bombxark27/startup">
+              <a
+                href="https://github.com/bombxark27/startup"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 GitHub
               </a>
             </div>
@@ -145,7 +196,7 @@ export default function App() {
 function NotFound() {
   return (
     <main>
-      <h1>404: Return to sender. Address unknown.</h1>
+      <h1>404: Page not found.</h1>
     </main>
   );
 }
