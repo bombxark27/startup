@@ -113,8 +113,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
 - [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [x] **All functionality implemented or mocked out** - Implemented interactive game creation, team scoring, possession tracking, player rosters, goals, assists, turnovers, game history, and searchable statistics. Mocked authentication with localStorage, weather with an asynchronous sample-data service, and WebSocket-style updates with setInterval. Game joining and multiplayer game rooms still need a mock or a documented scope adjustment.
-- [x] **Hooks** - Used useState for reactive game data, user sessions, forms, filters, weather, and simulated messages. Used useEffect for localStorage persistence, weather requests, lifecycle cleanup, and simulated message intervals. Also used useMemo, useCallback, useRef, and component props where appropriate.
+- [x] **All functionality implemented or mocked out** - Implemented interactive game creation, team scoring, possession tracking, player rosters, goals, assists, turnovers, saved game history, and searchable player statistics. Added mock authentication using localStorage, simulated weather data using asynchronous JavaScript, and real-time Gamecast notifications using setInterval. Implemented mock game rooms with generated room codes, joining functionality, and a read-only spectator view. All functionality requiring backend services, including authentication, weather APIs, database persistence, and cross-device WebSocket communication, is currently mocked.
+- [x] **Hooks** - Used useState to manage game data, user sessions, forms, player statistics, filters, and simulated messages. Used useEffect for localStorage persistence, weather requests, event listeners, and interval cleanup. Also implemented useMemo for filtering and sorting data, useCallback for simulated message functions, useRef for message IDs, and React props for communication between components.
+
 
 <!--
 ## 🚀 Service deliverable
