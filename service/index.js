@@ -7,6 +7,7 @@ const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 
 const authCookieName = 'token';
+const sessionDuration = 1000 * 60 * 60 * 24 * 7;
 
 // Temporary server-side storage
 let users = [];
@@ -29,7 +30,6 @@ apiRouter.get('/health', (req, res) => {
 apiRouter.post('/auth/create', async (req, res) => {
   const { name, email, password } = req.body || {};
 
-  // Validate the display name
   if (
     typeof name !== 'string' ||
     name.trim().length < 2 ||
@@ -40,7 +40,6 @@ apiRouter.post('/auth/create', async (req, res) => {
     });
   }
 
-  // Validate the email
   if (
     typeof email !== 'string' ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
@@ -50,7 +49,6 @@ apiRouter.post('/auth/create', async (req, res) => {
     });
   }
 
-  // Validate the password
   if (
     typeof password !== 'string' ||
     password.length < 8 ||
@@ -63,7 +61,6 @@ apiRouter.post('/auth/create', async (req, res) => {
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  // Prevent duplicate accounts
   if (findUser('email', normalizedEmail)) {
     return res.status(409).send({
       msg: 'An account with this email already exists',
@@ -72,8 +69,7 @@ apiRouter.post('/auth/create', async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // Check again in case another registration occurred
-  // while the password was being hashed.
+  // Prevent simultaneous duplicate registrations
   if (findUser('email', normalizedEmail)) {
     return res.status(409).send({
       msg: 'An account with this email already exists',
@@ -85,15 +81,98 @@ apiRouter.post('/auth/create', async (req, res) => {
     name: name.trim(),
     email: normalizedEmail,
     password: passwordHash,
-    token: randomUUID(),
+    token: null,
+    tokenExpires: null,
   };
 
   users.push(user);
 
-  setAuthCookie(req, res, user.token);
+  createSession(req, res, user);
 
   res.status(201).send(publicUser(user));
 });
+
+// Log in to an existing account
+apiRouter.post('/auth/login', async (req, res) => {
+  const { email, password } = req.body || {};
+
+  if (
+    typeof email !== 'string' ||
+    typeof password !== 'string' ||
+    Buffer.byteLength(password, 'utf8') > 72
+  ) {
+    return res.status(400).send({
+      msg: 'Email and password are required',
+    });
+  }
+
+  const user = findUser(
+    'email',
+    email.trim().toLowerCase()
+  );
+
+  if (user && (await bcrypt.compare(password, user.password))) {
+    createSession(req, res, user);
+
+    return res.send(publicUser(user));
+  }
+
+  res.status(401).send({
+    msg: 'Invalid email or password',
+  });
+});
+
+// Log out
+apiRouter.delete('/auth/logout', (req, res) => {
+  const user = findUser(
+    'token',
+    req.cookies[authCookieName]
+  );
+
+  if (user) {
+    user.token = null;
+    user.tokenExpires = null;
+  }
+
+  res.clearCookie(authCookieName, {
+    secure: req.secure,
+    httpOnly: true,
+    sameSite: 'strict',
+  });
+
+  res.send({
+    msg: 'Successfully logged out',
+  });
+});
+
+// Get the currently authenticated user
+apiRouter.get('/auth/me', verifyAuth, (req, res) => {
+  res.send(publicUser(req.user));
+});
+
+// Authentication middleware
+function verifyAuth(req, res, next) {
+  const token = req.cookies[authCookieName];
+  const user = findUser('token', token);
+
+  if (!user || user.tokenExpires <= Date.now()) {
+    return res.status(401).send({
+      msg: 'Unauthorized',
+    });
+  }
+
+  req.user = user;
+
+  next();
+}
+
+// Create a new authentication session
+function createSession(req, res, user) {
+  user.token = randomUUID();
+  user.tokenExpires = Date.now() + sessionDuration;
+
+  setAuthCookie(req, res, user.token);
+}
 
 // Find a user by a specific field
 function findUser(field, value) {
@@ -114,7 +193,7 @@ function publicUser(user) {
 // Store the authentication token in a cookie
 function setAuthCookie(req, res, token) {
   res.cookie(authCookieName, token, {
-    maxAge: 1000 * 60 * 60 * 24 * 7,
+    maxAge: sessionDuration,
     secure: req.secure,
     httpOnly: true,
     sameSite: 'strict',
@@ -123,20 +202,23 @@ function setAuthCookie(req, res, token) {
 
 // Unknown API endpoint
 apiRouter.use((req, res) => {
-  res.status(404).send({ msg: 'Endpoint not found' });
-});
-
-// Default error handler
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).send({
-    msg: 'Internal server error',
+  res.status(404).send({
+    msg: 'Endpoint not found',
   });
 });
 
 // Serve React routes in production
 app.use((req, res) => {
   res.sendFile('index.html', { root: 'public' });
+});
+
+// Default error handler
+app.use((err, req, res, next) => {
+  console.error(err);
+
+  res.status(500).send({
+    msg: 'Internal server error',
+  });
 });
 
 app.listen(port, () => {
