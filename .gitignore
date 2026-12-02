@@ -1,4 +1,22 @@
+# Dependencies
 node_modules/
+
+# Production builds
 dist/
+build/
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+dbConfig.json
+*.pem
+
+# Logs
+npm-debug.log*
+
+# Editor files
 .vscode/
+
+# Operating system files
 .DS_Store
