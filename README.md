@@ -97,7 +97,6 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Use of a imported font** - Inter from Google Fonts.
 - [x] **Use of different types of selectors including element, class, ID, and pseudo selectors** - Element selectors, class selectors, ID selectors, and pseudo-selectors such as :hover.
 
-
 ## 🚀 React part 1: Routing deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -107,7 +106,6 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **Components** - I converted my original HTML pages into React components. I created separate components for Login, Gamecast, Stats, and About, each with its own CSS file. The main App component handles the shared header, navigation, and footer.
 - [x] **Router** - I used React Router to connect all my components. I set up routes for Login, Gamecast, Stats, and About and used NavLink for the navigation bar. This allows users to switch between pages without reloading the website.
 
-
 ## 🚀 React part 2: Reactivity deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -116,8 +114,6 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [x] **All functionality implemented or mocked out** - Implemented interactive game creation, team scoring, possession tracking, player rosters, goals, assists, turnovers, saved game history, and searchable player statistics. Added mock authentication using localStorage, simulated weather data using asynchronous JavaScript, and real-time Gamecast notifications using setInterval. Implemented mock game rooms with generated room codes, joining functionality, and a read-only spectator view. All functionality requiring backend services, including authentication, weather APIs, database persistence, and cross-device WebSocket communication, is currently mocked.
 - [x] **Hooks** - Used useState to manage game data, user sessions, forms, player statistics, filters, and simulated messages. Used useEffect for localStorage persistence, weather requests, event listeners, and interval cleanup. Also implemented useMemo for filtering and sorting data, useCallback for simulated message functions, useRef for message IDs, and React props for communication between components.
 
-
-<!--
 ## 🚀 Service deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -130,7 +126,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [ ] **Frontend calls service endpoints** - I did not complete this part of the deliverable.
 - [ ] **Supports registration, login, logout, and restricted endpoint** - I did not complete this part of the deliverable.
 - [ ] **Uses BCrypt to hash passwords** - I did not complete this part of the deliverable.
-
+<!--
 ## 🚀 DB deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
