@@ -15,57 +15,74 @@ import { Stats } from './stats/stats';
 import { Rooms } from './rooms/rooms';
 import { About } from './about/about';
 
-const USER_KEY = 'disctrack.demoUser.v1';
-
-// Mock browser session, not secure authentication.
-function loadDemoUser() {
-  try {
-    const saved = localStorage.getItem(USER_KEY);
-
-    if (!saved) return null;
-
-    const user = JSON.parse(saved);
-
-    if (
-      user &&
-      typeof user.name === 'string' &&
-      user.name.trim().length >= 2 &&
-      user.name.length <= 30
-    ) {
-      return { name: user.name };
-    }
-  } catch (error) {
-    console.warn('Unable to load demo user:', error);
-  }
-
-  return null;
-}
+import {
+  getCurrentUser,
+  logoutUser,
+} from './authService';
 
 export default function App() {
-  const [user, setUser] = useState(loadDemoUser);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authError, setAuthError] = useState('');
+  const [logoutPending, setLogoutPending] = useState(false);
 
-  // Persist the demo user session.
+  // Restore an existing authentication session.
   useEffect(() => {
-    try {
-      if (user) {
-        localStorage.setItem(
-          USER_KEY,
-          JSON.stringify(user)
-        );
-      } else {
-        localStorage.removeItem(USER_KEY);
-      }
-    } catch (error) {
-      console.warn('Unable to save demo user:', error);
-    }
-  }, [user]);
+    const controller = new AbortController();
 
-  function handleLogin(name) {
-    setUser({ name });
+    async function restoreSession() {
+      try {
+        const currentUser = await getCurrentUser(
+          controller.signal
+        );
+
+        if (!controller.signal.aborted) {
+          setUser(currentUser);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setAuthError(
+            'Unable to verify your session. ' +
+            'Make sure the backend service is running.'
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setAuthLoading(false);
+        }
+      }
+    }
+
+    restoreSession();
+
+    return () => controller.abort();
+  }, []);
+
+  // Update React state after a successful login
+  // or account registration.
+  function handleLogin(authenticatedUser) {
+    setUser(authenticatedUser);
+    setAuthError('');
   }
 
-  function handleLogout() {
-    setUser(null);
+  // Invalidate the backend session before logging out.
+  async function handleLogout() {
+    if (logoutPending) return;
+
+    setLogoutPending(true);
+    setAuthError('');
+
+    try {
+      await logoutUser();
+
+      setUser(null);
+    } catch (error) {
+      setAuthError(
+        error.message || 'Unable to log out'
+      );
+    } finally {
+      setLogoutPending(false);
+    }
   }
 
   return (
@@ -115,7 +132,9 @@ export default function App() {
                       to="/"
                       onClick={handleLogout}
                     >
-                      Log Out
+                      {logoutPending
+                        ? 'Logging out...'
+                        : 'Log Out'}
                     </NavLink>
                   </li>
                 )}
@@ -126,10 +145,21 @@ export default function App() {
               className="pb-2 text-white"
               aria-live="polite"
             >
-              {user
-                ? `Demo user: ${user.name}`
-                : 'Demo mode: not signed in'}
+              {authLoading
+                ? 'Checking session...'
+                : user
+                  ? `Signed in as: ${user.name}`
+                  : 'Not signed in'}
             </div>
+
+            {authError && (
+              <div
+                className="alert alert-danger"
+                role="alert"
+              >
+                {authError}
+              </div>
+            )}
           </div>
         </header>
 
@@ -142,6 +172,8 @@ export default function App() {
                 user={user}
                 onLogin={handleLogin}
                 onLogout={handleLogout}
+                authLoading={authLoading}
+                logoutPending={logoutPending}
               />
             }
           />

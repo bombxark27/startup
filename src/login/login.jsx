@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import './login.css';
 
+import {
+  loginUser,
+  registerUser,
+} from '../authService';
+
 const GITHUB_URL = 'https://github.com/bombxark27/startup';
 
 // Shared information displayed on the Home page.
@@ -36,43 +41,120 @@ function ProjectIntro({ user }) {
   );
 }
 
-export function Login({ user, onLogin, onLogout }) {
+export function Login({
+  user,
+  onLogin,
+  onLogout,
+  authLoading,
+  logoutPending,
+}) {
   const navigate = useNavigate();
 
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event) {
+  const creatingAccount = mode === 'create';
+
+  // Submit the registration or login request.
+  async function handleSubmit(event) {
     event.preventDefault();
 
-    const trimmedName = name.trim();
+    if (submitting) return;
 
-    if (trimmedName.length < 2 ||
-        trimmedName.length > 30) {
+    setError('');
+
+    if (
+      creatingAccount &&
+      (name.trim().length < 2 ||
+        name.trim().length > 30)
+    ) {
       setError(
         'Enter a display name between 2 and 30 characters.'
       );
       return;
     }
 
-    onLogin(trimmedName);
-    setName('');
-    setError('');
+    if (
+      creatingAccount &&
+      password.length < 8
+    ) {
+      setError(
+        'Your password must contain at least 8 characters.'
+      );
+      return;
+    }
 
-    navigate('/gamecast');
+    setSubmitting(true);
+
+    try {
+      let authenticatedUser;
+
+      if (creatingAccount) {
+        authenticatedUser = await registerUser(
+          name.trim(),
+          email.trim(),
+          password
+        );
+      } else {
+        authenticatedUser = await loginUser(
+          email.trim(),
+          password
+        );
+      }
+
+      onLogin(authenticatedUser);
+
+      setName('');
+      setEmail('');
+      setPassword('');
+      setError('');
+
+      navigate('/gamecast');
+    } catch (error) {
+      setError(
+        error.message || 'Authentication failed'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  // Switch between login and registration.
+  function switchMode() {
+    setMode(current =>
+      current === 'login' ? 'create' : 'login'
+    );
+
+    setError('');
+    setPassword('');
   }
 
   return (
     <main className="auth-layout">
       <ProjectIntro user={user} />
 
-      {user ? (
+      {authLoading ? (
+        <section className="auth-panel">
+          <h2>Checking session...</h2>
+
+          <p>
+            Verifying your authentication status.
+          </p>
+        </section>
+      ) : user ? (
         <section className="auth-panel">
           <h2>You are signed in</h2>
 
           <p>
-            Your demo session is saved in this browser.
+            Welcome back, {user.name}.
+          </p>
+
+          <p>
+            Signed in with {user.email}
           </p>
 
           <Link
@@ -86,8 +168,11 @@ export function Login({ user, onLogin, onLogout }) {
             type="button"
             className="auth-secondary"
             onClick={onLogout}
+            disabled={logoutPending}
           >
-            Log Out
+            {logoutPending
+              ? 'Logging out...'
+              : 'Log Out'}
           </button>
         </section>
       ) : (
@@ -96,33 +181,86 @@ export function Login({ user, onLogin, onLogout }) {
           onSubmit={handleSubmit}
         >
           <h2>
-            {mode === 'login'
-              ? 'Demo Login'
-              : 'Create Demo Profile'}
+            {creatingAccount
+              ? 'Create Account'
+              : 'Log In'}
           </h2>
 
           <p className="auth-explanation">
-            {mode === 'login'
-              ? 'Enter a name to continue tracking games.'
-              : 'Choose a display name for your local demo profile.'}
+            {creatingAccount
+              ? 'Create an account to start tracking ultimate frisbee games.'
+              : 'Sign in to your DiscTrack account.'}
           </p>
 
-          <label htmlFor="demo-name">
-            Display name
+          {/* Display name is only needed for registration. */}
+          {creatingAccount && (
+            <>
+              <label htmlFor="auth-name">
+                Display name
+              </label>
+
+              <input
+                id="auth-name"
+                type="text"
+                autoComplete="nickname"
+                value={name}
+                onChange={event => {
+                  setName(event.target.value);
+                  setError('');
+                }}
+                placeholder="e.g. Alex"
+                minLength={2}
+                maxLength={30}
+                disabled={submitting}
+                required
+              />
+            </>
+          )}
+
+          <label htmlFor="auth-email">
+            Email address
           </label>
 
           <input
-            id="demo-name"
-            type="text"
-            autoComplete="nickname"
-            value={name}
+            id="auth-email"
+            type="email"
+            autoComplete="email"
+            value={email}
             onChange={event => {
-              setName(event.target.value);
+              setEmail(event.target.value);
               setError('');
             }}
-            placeholder="e.g. Alex"
-            minLength={2}
-            maxLength={30}
+            placeholder="you@example.com"
+            disabled={submitting}
+            required
+          />
+
+          <label htmlFor="auth-password">
+            Password
+          </label>
+
+          <input
+            id="auth-password"
+            type="password"
+            autoComplete={
+              creatingAccount
+                ? 'new-password'
+                : 'current-password'
+            }
+            value={password}
+            onChange={event => {
+              setPassword(event.target.value);
+              setError('');
+            }}
+            placeholder={
+              creatingAccount
+                ? 'At least 8 characters'
+                : 'Enter your password'
+            }
+            minLength={
+              creatingAccount ? 8 : undefined
+            }
+            disabled={submitting}
             required
           />
 
@@ -132,27 +270,26 @@ export function Login({ user, onLogin, onLogout }) {
             </p>
           )}
 
-          <button type="submit">
-            {mode === 'login'
-              ? 'Log In'
-              : 'Create Demo Profile'}
+          <button
+            type="submit"
+            disabled={submitting}
+          >
+            {submitting
+              ? 'Please wait...'
+              : creatingAccount
+                ? 'Create Account'
+                : 'Log In'}
           </button>
 
           <button
             type="button"
             className="auth-secondary"
-            onClick={() => {
-              setMode(current =>
-                current === 'login'
-                  ? 'create'
-                  : 'login'
-              );
-              setError('');
-            }}
+            onClick={switchMode}
+            disabled={submitting}
           >
-            {mode === 'login'
-              ? 'Create a demo profile instead'
-              : 'Back to demo login'}
+            {creatingAccount
+              ? 'Back to login'
+              : 'Create an account instead'}
           </button>
 
         </form>
