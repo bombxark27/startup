@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { getMockWeather } from './weatherService';
+import { getWeather } from './weatherService';
 import './gameWeather.css';
+
+function formatMeasurement(value, unit) {
+  return value === null || value === undefined
+    ? 'Unavailable'
+    : `${value}${unit}`;
+}
 
 export function GameWeather({ location }) {
   const [weather, setWeather] = useState(null);
@@ -8,63 +14,184 @@ export function GameWeather({ location }) {
   const [error, setError] = useState('');
   const [refreshCount, setRefreshCount] = useState(0);
 
-  // Load new sample data when the location changes or Refresh is clicked.
+  // Retrieve weather when the location changes
+  // or the Refresh Weather button is clicked.
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
+
     setLoading(true);
     setWeather(null);
     setError('');
 
-    getMockWeather(location)
-      .then((result) => {
-        if (!cancelled) setWeather(result);
+    getWeather(location, controller.signal)
+      .then(result => {
+        if (!controller.signal.aborted) {
+          setWeather(result);
+        }
       })
-      .catch((err) => {
-        if (!cancelled) setError(err.message);
+      .catch(err => {
+        if (!controller.signal.aborted) {
+          setError(err.message);
+        }
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       });
 
-    // Prevent a slow response from updating a previous location's view.
-    return () => { cancelled = true; };
+    // Cancel requests when changing locations
+    // or leaving the Gamecast page.
+    return () => controller.abort();
   }, [location, refreshCount]);
 
   return (
-    <section className="game-weather" aria-labelledby="game-weather-heading">
+    <section
+      className="game-weather"
+      aria-labelledby="game-weather-heading"
+    >
       <div className="weather-top-row">
         <div>
-          <h3 id="game-weather-heading">Game Weather</h3>
-          <p className="weather-demo-label">Sample conditions — not live weather</p>
+          <h3 id="game-weather-heading">
+            Game Weather
+          </h3>
+
+          <p className="weather-demo-label">
+            Current conditions powered by Open-Meteo
+          </p>
         </div>
+
         <button
           type="button"
-          onClick={() => setRefreshCount((count) => count + 1)}
+          onClick={() =>
+            setRefreshCount(count => count + 1)
+          }
           disabled={loading}
         >
-          Refresh Sample
+          {loading
+            ? 'Loading Weather...'
+            : 'Refresh Weather'}
         </button>
       </div>
 
-      <p>Game location: <strong>{location}</strong></p>
+      <p>
+        Game location: <strong>{location}</strong>
+      </p>
 
-      {loading && <p role="status">Loading sample conditions...</p>}
-      {!loading && error && <p role="alert" className="weather-error">{error}</p>}
+      {loading && (
+        <p role="status">
+          Retrieving current weather conditions...
+        </p>
+      )}
+
+      {!loading && error && (
+        <p
+          role="alert"
+          className="weather-error"
+        >
+          {error}
+        </p>
+      )}
 
       {!loading && weather && (
         <>
+          <p>
+            Weather for:{' '}
+            <strong>{weather.location}</strong>
+          </p>
+
           <div className="weather-metrics">
-            <div><span>Temperature</span><strong>{weather.temperatureF}°F</strong></div>
-            <div><span>Conditions</span><strong>{weather.conditions}</strong></div>
-            <div><span>Wind</span><strong>{weather.windMph} mph</strong></div>
-            <div><span>Precipitation chance</span><strong>{weather.precipitationPercent}%</strong></div>
+            <div>
+              <span>Temperature</span>
+
+              <strong>
+                {formatMeasurement(
+                  weather.temperatureF,
+                  '°F'
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Conditions</span>
+
+              <strong>
+                {weather.conditions}
+              </strong>
+            </div>
+
+            <div>
+              <span>Wind Speed</span>
+
+              <strong>
+                {formatMeasurement(
+                  weather.windMph,
+                  ' mph'
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Wind Direction (from)</span>
+
+              <strong>
+                {weather.windDirection}
+              </strong>
+            </div>
+
+            <div>
+              <span>Wind Gusts</span>
+
+              <strong>
+                {formatMeasurement(
+                  weather.windGustMph,
+                  ' mph'
+                )}
+              </strong>
+            </div>
+
+            <div>
+              <span>Today's Peak Precipitation Chance</span>
+
+              <strong>
+                {formatMeasurement(
+                  weather.precipitationPercent,
+                  '%'
+                )}
+              </strong>
+            </div>
           </div>
+
           <p className="weather-footnote">
-            Mock response generated at {weather.requestedAt}. These invented values
-            are for demonstrating the interface and are not actual forecasts.
+            Conditions as of{' '}
+            {weather.weatherTime?.replace('T', ' ')}{' '}
+            {weather.timezone}.
+            Retrieved at {weather.requestedAt}.
           </p>
         </>
       )}
+
+      <p className="weather-footnote">
+        Weather data provided by{' '}
+
+        <a
+          href="https://open-meteo.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open-Meteo
+        </a>
+        . Location data provided by{' '}
+
+        <a
+          href="https://www.geonames.org/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GeoNames
+        </a>
+        .
+      </p>
     </section>
   );
 }
