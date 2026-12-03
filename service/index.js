@@ -2,6 +2,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
+const { registerGameRoutes } = require('./gameRoutes');
 
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
@@ -13,7 +14,7 @@ const sessionDuration = 1000 * 60 * 60 * 24 * 7;
 let users = [];
 
 app.set('trust proxy', 'loopback');
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use(express.static('public'));
 
@@ -199,6 +200,9 @@ function setAuthCookie(req, res, token) {
     sameSite: 'strict',
   });
 }
+
+// Game service endpoints
+registerGameRoutes(apiRouter, verifyAuth);
 
 // Unknown API endpoint
 apiRouter.use((req, res) => {
