@@ -20,6 +20,11 @@ import {
   logoutUser,
 } from './authService';
 
+import {
+  GameSessionProvider,
+  GameAccess,
+} from './gamecast/gameSession';
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -58,14 +63,13 @@ export default function App() {
     return () => controller.abort();
   }, []);
 
-  // Update React state after a successful login
-  // or account registration.
+  // Update state after login or registration.
   function handleLogin(authenticatedUser) {
     setUser(authenticatedUser);
     setAuthError('');
   }
 
-  // Invalidate the backend session before logging out.
+  // Invalidate the backend authentication session.
   async function handleLogout() {
     if (logoutPending) return;
 
@@ -74,7 +78,6 @@ export default function App() {
 
     try {
       await logoutUser();
-
       setUser(null);
     } catch (error) {
       setAuthError(
@@ -97,9 +100,7 @@ export default function App() {
             <nav aria-label="Main navigation">
               <menu>
                 <li>
-                  <NavLink to="/">
-                    Home
-                  </NavLink>
+                  <NavLink to="/">Home</NavLink>
                 </li>
 
                 <li>
@@ -109,21 +110,15 @@ export default function App() {
                 </li>
 
                 <li>
-                  <NavLink to="/stats">
-                    Stats
-                  </NavLink>
+                  <NavLink to="/stats">Stats</NavLink>
                 </li>
 
                 <li>
-                  <NavLink to="/rooms">
-                    Rooms
-                  </NavLink>
+                  <NavLink to="/rooms">Rooms</NavLink>
                 </li>
 
                 <li>
-                  <NavLink to="/about">
-                    About
-                  </NavLink>
+                  <NavLink to="/about">About</NavLink>
                 </li>
 
                 {user && (
@@ -163,46 +158,76 @@ export default function App() {
           </div>
         </header>
 
-        {/* Application routes */}
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <Login
-                user={user}
-                onLogin={handleLogin}
-                onLogout={handleLogout}
-                authLoading={authLoading}
-                logoutPending={logoutPending}
-              />
-            }
-          />
+        {/* Shared server-backed game session */}
+        <GameSessionProvider
+          key={user?.id || 'guest'}
+          user={user}
+          authLoading={authLoading}
+        >
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <Login
+                  user={user}
+                  onLogin={handleLogin}
+                  onLogout={handleLogout}
+                  authLoading={authLoading}
+                  logoutPending={logoutPending}
+                />
+              }
+            />
 
-          <Route
-            path="/gamecast"
-            element={<Gamecast />}
-          />
+            <Route
+              path="/gamecast"
+              element={
+                <GameAccess>
+                  {({ session, setSession }) => (
+                    <Gamecast
+                      session={session}
+                      setSession={setSession}
+                    />
+                  )}
+                </GameAccess>
+              }
+            />
 
-          <Route
-            path="/stats"
-            element={<Stats />}
-          />
+            <Route
+              path="/stats"
+              element={
+                <GameAccess>
+                  {({ session }) => (
+                    <Stats session={session} />
+                  )}
+                </GameAccess>
+              }
+            />
 
-          <Route
-            path="/rooms"
-            element={<Rooms user={user} />}
-          />
+            <Route
+              path="/rooms"
+              element={
+                <GameAccess>
+                  {({ session }) => (
+                    <Rooms
+                      user={user}
+                      session={session}
+                    />
+                  )}
+                </GameAccess>
+              }
+            />
 
-          <Route
-            path="/about"
-            element={<About />}
-          />
+            <Route
+              path="/about"
+              element={<About />}
+            />
 
-          <Route
-            path="*"
-            element={<NotFound />}
-          />
-        </Routes>
+            <Route
+              path="*"
+              element={<NotFound />}
+            />
+          </Routes>
+        </GameSessionProvider>
 
         {/* Footer */}
         <footer>

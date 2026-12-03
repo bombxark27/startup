@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { loadSession } from '../gamecast/gameStorage';
 import './stats.css';
 
 function savedDate(date) {
@@ -13,9 +12,7 @@ function savedDate(date) {
     : parsed.toLocaleDateString();
 }
 
-export function Stats() {
-  const [session, setSession] = useState(loadSession);
-
+export function Stats({ session }) {
   // Game history selection and filters
   const [selectedId, setSelectedId] = useState(null);
   const [historySearch, setHistorySearch] = useState('');
@@ -26,25 +23,13 @@ export function Stats() {
   const [teamFilter, setTeamFilter] = useState('all');
   const [sortBy, setSortBy] = useState('goals');
 
-  // Refresh if another browser tab updates saved games.
-  useEffect(() => {
-    const refresh = () => setSession(loadSession());
-
-    window.addEventListener('storage', refresh);
-    window.addEventListener('focus', refresh);
-
-    return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('focus', refresh);
-    };
-  }, []);
-
   // Filter the saved game history.
   const savedGames = useMemo(() => {
     const query = historySearch.trim().toLowerCase();
 
     return session.history.filter(game => {
-      const teams = `${game.teamOne} ${game.teamTwo}`.toLowerCase();
+      const teams =
+        `${game.teamOne} ${game.teamTwo}`.toLowerCase();
 
       const matchesName = teams.includes(query);
 

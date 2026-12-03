@@ -2,10 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { GameWeather } from './gameWeather';
 import { LiveActivity } from './liveActivity';
+
 import {
-  initialGame, loadSession, saveSession,
-  createGame, addUpdate, addToHistory,
+  initialGame,
+  createGame,
+  addUpdate,
+  addToHistory,
 } from './gameStorage';
+
 import './gamecast.css';
 
 function ScoreControl({
@@ -62,8 +66,11 @@ function ScoreControl({
           }
         >
           <option value="">No recorded assist</option>
+
           {players
-            .filter(player => String(player.id) !== scorerId)
+            .filter(player =>
+              String(player.id) !== scorerId
+            )
             .map(player => (
               <option key={player.id} value={player.id}>
                 {player.name}
@@ -83,10 +90,7 @@ function ScoreControl({
   );
 }
 
-export function Gamecast() {
-  // Keep the current game and saved match history together.
-  const [session, setSession] = useState(loadSession);
-
+export function Gamecast({ session, setSession }) {
   const game = session.currentGame;
   const isFinished = game.status === 'Final';
 
@@ -122,16 +126,12 @@ export function Gamecast() {
     player => player.team === possessionTeam
   );
 
-  // Persist game changes.
-  useEffect(() => {
-    saveSession(session);
-  }, [session]);
-
   useEffect(() => {
     setTurnoverPlayerId('');
   }, [game.possession]);
 
-  // Update only the active game.
+  // Update the active game through shared React state.
+  // GameSessionProvider automatically saves changes.
   function updateGame(updater) {
     setSession(current => {
       const nextGame = updater(current.currentGame);
@@ -396,6 +396,7 @@ export function Gamecast() {
               <label htmlFor="team-one-name">
                 First team
               </label>
+
               <input
                 id="team-one-name"
                 value={teamOneInput}
@@ -412,6 +413,7 @@ export function Gamecast() {
               <label htmlFor="team-two-name">
                 Second team
               </label>
+
               <input
                 id="team-two-name"
                 value={teamTwoInput}
@@ -428,6 +430,7 @@ export function Gamecast() {
               <label htmlFor="game-location">
                 Location (optional)
               </label>
+
               <input
                 id="game-location"
                 value={locationInput}
@@ -627,21 +630,25 @@ export function Gamecast() {
               <td></td>
               <th rowSpan="5">End Zone</th>
             </tr>
+
             <tr>
               <td>●</td>
               <td></td>
               <td>●</td>
             </tr>
+
             <tr>
               <td></td>
               <td>○</td>
               <td></td>
             </tr>
+
             <tr>
               <td>●</td>
               <td></td>
               <td>●</td>
             </tr>
+
             <tr>
               <td></td>
               <td></td>
@@ -758,7 +765,7 @@ export function Gamecast() {
 
       <hr />
 
-      {/*  Mock Weather */}
+      {/* Mock Weather */}
       <GameWeather location={game.location} />
     </main>
   );

@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { loadSession } from '../gamecast/gameStorage';
 import './rooms.css';
 
 const ROOMS_KEY = 'disctrack.rooms.v1';
 
-// Read locally created game rooms.
-function loadRooms() {
+// Read locally created game rooms for this account.
+function loadRooms(userId) {
   try {
-    const saved = localStorage.getItem(ROOMS_KEY);
+    const saved = localStorage.getItem(
+      `${ROOMS_KEY}.${userId}`
+    );
+
     if (!saved) return [];
 
     const rooms = JSON.parse(saved);
@@ -30,10 +32,14 @@ function loadRooms() {
   }
 }
 
-// Save the room directory in browser storage.
-function saveRooms(rooms) {
+// Save the account's room directory in browser storage.
+function saveRooms(userId, rooms) {
   try {
-    localStorage.setItem(ROOMS_KEY, JSON.stringify(rooms));
+    localStorage.setItem(
+      `${ROOMS_KEY}.${userId}`,
+      JSON.stringify(rooms)
+    );
+
     return true;
   } catch (error) {
     console.warn('Unable to save rooms:', error);
@@ -71,9 +77,10 @@ function findRoomGame(session, room) {
   ) || null;
 }
 
-export function Rooms({ user }) {
-  const [rooms, setRooms] = useState(loadRooms);
-  const [session, setSession] = useState(loadSession);
+export function Rooms({ user, session }) {
+  const [rooms, setRooms] = useState(
+    () => loadRooms(user.id)
+  );
 
   const [enteredCode, setEnteredCode] = useState('');
   const [error, setError] = useState('');
@@ -95,28 +102,22 @@ export function Rooms({ user }) {
 
   const currentGame = session.currentGame;
 
-  const viewerName = user?.name || 'Guest';
+  const viewerName = user.name;
 
-  // Refresh local room and game data.
+  // Refresh the locally stored room directory.
   function refreshData() {
-    setRooms(loadRooms());
-    setSession(loadSession());
+    setRooms(loadRooms(user.id));
   }
 
-  // Simulate receiving game data changes.
+  // Refresh room directory changes from other tabs.
   useEffect(() => {
     const refresh = () => {
-      setRooms(loadRooms());
-      setSession(loadSession());
+      setRooms(loadRooms(user.id));
     };
 
-    // Detect changes from another tab.
     window.addEventListener('storage', refresh);
-
-    // Refresh when returning to this tab.
     window.addEventListener('focus', refresh);
 
-    // Poll while viewing a room.
     const intervalId = selectedCode
       ? window.setInterval(refresh, 2000)
       : null;
@@ -129,12 +130,11 @@ export function Rooms({ user }) {
         window.clearInterval(intervalId);
       }
     };
-  }, [selectedCode]);
+  }, [selectedCode, user.id]);
 
-  // Create a room for the active game.
+  // Create a room for the active server-backed game.
   function createRoom() {
-    const latestSession = loadSession();
-    const game = latestSession.currentGame;
+    const game = session.currentGame;
 
     if (!game || game.id === 'demo') {
       setError(
@@ -143,7 +143,7 @@ export function Rooms({ user }) {
       return;
     }
 
-    const existingRooms = loadRooms();
+    const existingRooms = loadRooms(user.id);
 
     // Reuse a room if this game already has one.
     const previousRoom = existingRooms.find(
@@ -159,7 +159,7 @@ export function Rooms({ user }) {
     };
 
     if (!previousRoom) {
-      const saved = saveRooms([
+      const saved = saveRooms(user.id, [
         room,
         ...existingRooms,
       ]);
@@ -178,7 +178,6 @@ export function Rooms({ user }) {
         : [room, ...existingRooms]
     );
 
-    setSession(latestSession);
     setEnteredCode(room.code);
     setSearchParams({ code: room.code });
 
@@ -203,7 +202,7 @@ export function Rooms({ user }) {
       return;
     }
 
-    const savedRooms = loadRooms();
+    const savedRooms = loadRooms(user.id);
 
     const room = savedRooms.find(
       item => item.code === code
@@ -211,13 +210,12 @@ export function Rooms({ user }) {
 
     if (!room) {
       setError(
-        'Room not found. Demo room codes only work in the browser where they were created.'
+        'Room not found. Demo rooms only work in the browser and account where they were created.'
       );
       return;
     }
 
     setRooms(savedRooms);
-    setSession(loadSession());
     setSearchParams({ code });
 
     setError('');
@@ -250,8 +248,9 @@ export function Rooms({ user }) {
       <p className="rooms-description">
         Create a room for your current game or join
         an existing demo room to watch its scoreboard.
-        Rooms are stored locally until the backend
-        multiplayer service is implemented.
+        Game data is stored on the server, while room
+        codes remain local until the multiplayer
+        service is implemented.
       </p>
 
       {/* Create a room */}
@@ -390,6 +389,7 @@ export function Rooms({ user }) {
           <div className="room-view-heading">
             <div>
               <h3>Room: {selectedCode}</h3>
+
               <p className="rooms-muted">
                 Spectator view — read only
               </p>
@@ -405,7 +405,8 @@ export function Rooms({ user }) {
 
           {!selectedRoom ? (
             <p className="rooms-error">
-              This room does not exist in this browser.
+              This room does not exist for this
+              account in this browser.
             </p>
           ) : !selectedGame ? (
             <p className="rooms-error">
@@ -431,6 +432,7 @@ export function Rooms({ user }) {
               >
                 <div>
                   <span>{selectedGame.teamOne}</span>
+
                   <strong>
                     {selectedGame.teamOneScore}
                   </strong>
@@ -438,6 +440,7 @@ export function Rooms({ user }) {
 
                 <div>
                   <span>{selectedGame.teamTwo}</span>
+
                   <strong>
                     {selectedGame.teamTwoScore}
                   </strong>
@@ -457,13 +460,15 @@ export function Rooms({ user }) {
                 type="button"
                 onClick={refreshData}
               >
-                Refresh Scoreboard
+                Refresh Room Directory
               </button>
 
               <p className="rooms-muted">
-                This view checks saved browser data
-                every two seconds. It does not connect
-                to a real multiplayer server.
+                Game data comes from your current
+                server-backed session. Rooms are
+                still stored locally. Reload the
+                page to retrieve changes made in
+                another browser tab.
               </p>
 
               {/* Player statistics */}
