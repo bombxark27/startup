@@ -3,6 +3,7 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const { registerGameRoutes } = require('./gameRoutes');
+const { registerRoomRoutes } = require('./roomRoutes');
 
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
@@ -203,6 +204,9 @@ function setAuthCookie(req, res, token) {
 
 // Game service endpoints
 registerGameRoutes(apiRouter, verifyAuth);
+
+// Room service endpoints
+registerRoomRoutes(apiRouter, verifyAuth);
 
 // Unknown API endpoint
 apiRouter.use((req, res) => {
