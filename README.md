@@ -118,15 +118,15 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Node.js/Express HTTP service** - I did not complete this part of the deliverable.
-- [ ] **Static middleware for frontend** - I did not complete this part of the deliverable.
-- [ ] **Calls to third party endpoints** - I did not complete this part of the deliverable.
-- [ ] **Backend service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Frontend calls service endpoints** - I did not complete this part of the deliverable.
-- [ ] **Supports registration, login, logout, and restricted endpoint** - I did not complete this part of the deliverable.
-- [ ] **Uses BCrypt to hash passwords** - I did not complete this part of the deliverable.
-<!--
+- [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
+- [x] **Node.js/Express HTTP service** - I created a Node.js backend using Express that runs on port 4000. I organized the backend into separate modules for authentication, game storage, and game rooms.
+- [x] **Static middleware for frontend** - I used Express static middleware to serve the bundled React frontend from the public directory. The backend also supports React Router navigation when accessing pages directly.
+- [x] **Calls to third party endpoints** - I integrated the Open-Meteo weather and geocoding APIs to display actual temperature, weather conditions, wind speed, wind direction, wind gusts, and precipitation probability based on the game's location.
+- [x] **Backend service endpoints** - I implemented endpoints for user registration, login, logout, session verification, saving and retrieving game data, creating game rooms, and retrieving spectator scoreboards.
+- [x] **Frontend calls service endpoints** - I used fetch to connect the React frontend to the Express backend. Authentication, Gamecast, Stats, game history, and multiplayer rooms now retrieve and update data through HTTP requests. I also implemented HTTP polling to automatically refresh spectator scoreboards.
+- [x] **Supports registration, login, logout, and restricted endpoint** - I implemented account creation and password-based login using unique authentication tokens stored in HTTP-only cookies. Authentication middleware protects game and room endpoints and prevents unauthorized users from accessing private game data.
+- [x] **Uses BCrypt to hash passwords** - I used bcryptjs to hash passwords before storing them on the backend and to verify passwords during login. Plaintext passwords are not stored.
+
 ## 🚀 DB deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -134,7 +134,7 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [ ] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
 - [ ] **Stores data in MongoDB** - I did not complete this part of the deliverable.
 - [ ] **Stores credentials in MongoDB** - I did not complete this part of the deliverable.
-
+<!--
 ## 🚀 WebSocket deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
