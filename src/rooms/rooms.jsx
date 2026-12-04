@@ -1,199 +1,199 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+
+import {
+  getRooms,
+  createGameRoom,
+  getRoom,
+} from './roomService';
+
 import './rooms.css';
 
-const ROOMS_KEY = 'disctrack.rooms.v1';
-
-// Read locally created game rooms for this account.
-function loadRooms(userId) {
-  try {
-    const saved = localStorage.getItem(
-      `${ROOMS_KEY}.${userId}`
-    );
-
-    if (!saved) return [];
-
-    const rooms = JSON.parse(saved);
-
-    if (!Array.isArray(rooms)) return [];
-
-    return rooms.filter(room =>
-      room &&
-      typeof room.code === 'string' &&
-      /^[A-Z0-9]{6}$/.test(room.code) &&
-      typeof room.gameId === 'string' &&
-      typeof room.name === 'string' &&
-      typeof room.host === 'string' &&
-      typeof room.createdAt === 'string'
-    );
-  } catch (error) {
-    console.warn('Unable to load rooms:', error);
-    return [];
-  }
-}
-
-// Save the account's room directory in browser storage.
-function saveRooms(userId, rooms) {
-  try {
-    localStorage.setItem(
-      `${ROOMS_KEY}.${userId}`,
-      JSON.stringify(rooms)
-    );
-
-    return true;
-  } catch (error) {
-    console.warn('Unable to save rooms:', error);
-    return false;
-  }
-}
-
-// Generate a room code not already used locally.
-function generateRoomCode(rooms) {
-  let code;
-
-  do {
-    const random =
-      typeof crypto !== 'undefined' &&
-      typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID().replaceAll('-', '').slice(0, 6)
-        : Math.random().toString(36).slice(2, 8);
-
-    code = random.toUpperCase().padEnd(6, '0');
-  } while (rooms.some(room => room.code === code));
-
-  return code;
-}
-
-// Find the game represented by a room.
-function findRoomGame(session, room) {
-  if (!room) return null;
-
-  if (session.currentGame.id === room.gameId) {
-    return session.currentGame;
-  }
-
-  return session.history.find(
-    game => game.id === room.gameId
-  ) || null;
-}
-
 export function Rooms({ user, session }) {
-  const [rooms, setRooms] = useState(
-    () => loadRooms(user.id)
-  );
+  const [rooms, setRooms] = useState([]);
 
   const [enteredCode, setEnteredCode] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [directoryLoading, setDirectoryLoading] =
+    useState(true);
+
+  const [directoryError, setDirectoryError] =
+    useState('');
+
+  const [directoryRefresh, setDirectoryRefresh] =
+    useState(0);
+
+  const [creating, setCreating] = useState(false);
+
+  const [roomData, setRoomData] = useState(null);
+  const [roomError, setRoomError] = useState(null);
+  const [refreshCount, setRefreshCount] = useState(0);
+
+  const [searchParams, setSearchParams] =
+    useSearchParams();
 
   const selectedCode =
     (searchParams.get('code') || '').toUpperCase();
 
-  const selectedRoom = rooms.find(
-    room => room.code === selectedCode
-  );
-
-  const selectedGame = findRoomGame(
-    session,
-    selectedRoom
-  );
-
-  const currentGame = session.currentGame;
-
-  const viewerName = user.name;
-
-  // Refresh the locally stored room directory.
-  function refreshData() {
-    setRooms(loadRooms(user.id));
-  }
-
-  // Refresh room directory changes from other tabs.
-  useEffect(() => {
-    const refresh = () => {
-      setRooms(loadRooms(user.id));
-    };
-
-    window.addEventListener('storage', refresh);
-    window.addEventListener('focus', refresh);
-
-    const intervalId = selectedCode
-      ? window.setInterval(refresh, 2000)
+  const selectedRoom =
+    roomData?.room.code === selectedCode
+      ? roomData.room
       : null;
 
-    return () => {
-      window.removeEventListener('storage', refresh);
-      window.removeEventListener('focus', refresh);
+  const selectedGame = selectedRoom
+    ? roomData.game
+    : null;
 
-      if (intervalId !== null) {
-        window.clearInterval(intervalId);
+  const selectedError =
+    roomError?.code === selectedCode
+      ? roomError.message
+      : '';
+
+  const currentGame = session.currentGame;
+  const viewerName = user.name;
+
+  // Retrieve the user's created rooms.
+  useEffect(() => {
+    const controller = new AbortController();
+
+    setDirectoryLoading(true);
+    setDirectoryError('');
+
+    async function loadDirectory() {
+      try {
+        const data = await getRooms(controller.signal);
+
+        if (!controller.signal.aborted) {
+          setRooms(data);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setDirectoryError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setDirectoryLoading(false);
+        }
       }
+    }
+
+    loadDirectory();
+
+    return () => controller.abort();
+  }, [user.id, directoryRefresh]);
+
+  // Retrieve scoreboard updates every two seconds.
+  useEffect(() => {
+    if (!selectedCode) return;
+
+    const controller = new AbortController();
+    let timeoutId;
+
+    setRoomError(null);
+
+    async function refreshRoom() {
+      let continuePolling = true;
+
+      try {
+        const data = await getRoom(
+          selectedCode,
+          controller.signal
+        );
+
+        if (!controller.signal.aborted) {
+          setRoomData(data);
+          setRoomError(null);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setRoomData(null);
+
+          setRoomError({
+            code: selectedCode,
+            message: error.message,
+          });
+
+          // Stop polling invalid or inaccessible rooms.
+          if ([400, 401, 404].includes(error.status)) {
+            continuePolling = false;
+          }
+        }
+      } finally {
+        if (
+          !controller.signal.aborted &&
+          continuePolling
+        ) {
+          timeoutId = window.setTimeout(
+            refreshRoom,
+            2000
+          );
+        }
+      }
+    }
+
+    refreshRoom();
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeoutId);
     };
-  }, [selectedCode, user.id]);
+  }, [selectedCode, refreshCount]);
 
-  // Create a room for the active server-backed game.
-  function createRoom() {
-    const game = session.currentGame;
+  // Create a server-managed room.
+  async function createRoom() {
+    if (creating) return;
 
-    if (!game || game.id === 'demo') {
+    setError('');
+    setNotice('');
+
+    if (!currentGame || currentGame.id === 'demo') {
       setError(
         'Create a custom matchup in Gamecast before creating a room.'
       );
       return;
     }
 
-    const existingRooms = loadRooms(user.id);
+    setCreating(true);
 
-    // Reuse a room if this game already has one.
-    const previousRoom = existingRooms.find(
-      room => room.gameId === game.id
-    );
+    try {
+      const room = await createGameRoom(
+        currentGame.id
+      );
 
-    const room = previousRoom || {
-      code: generateRoomCode(existingRooms),
-      gameId: game.id,
-      name: `${game.teamOne} vs ${game.teamTwo}`,
-      host: viewerName,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (!previousRoom) {
-      const saved = saveRooms(user.id, [
+      setRooms(previous => [
         room,
-        ...existingRooms,
+        ...previous.filter(
+          item => item.code !== room.code
+        ),
       ]);
 
-      if (!saved) {
-        setError(
-          'Unable to save this room in the browser.'
-        );
-        return;
-      }
+      setEnteredCode(room.code);
+      setRoomData(null);
+      setRoomError(null);
+
+      setSearchParams({ code: room.code });
+      setRefreshCount(count => count + 1);
+
+      setNotice(`Room ${room.code} is ready.`);
+    } catch (error) {
+      setError(
+        error.message || 'Unable to create room.'
+      );
+    } finally {
+      setCreating(false);
     }
-
-    setRooms(
-      previousRoom
-        ? existingRooms
-        : [room, ...existingRooms]
-    );
-
-    setEnteredCode(room.code);
-    setSearchParams({ code: room.code });
-
-    setError('');
-    setNotice(
-      previousRoom
-        ? `Opened existing room ${room.code}.`
-        : `Created room ${room.code}.`
-    );
   }
 
-  // Join an existing browser-local room.
+  // Join a room using its six-character code.
   function joinRoom(event) {
     event.preventDefault();
 
     const code = enteredCode.trim().toUpperCase();
+
+    setError('');
+    setNotice('');
 
     if (!/^[A-Z0-9]{6}$/.test(code)) {
       setError(
@@ -202,43 +202,40 @@ export function Rooms({ user, session }) {
       return;
     }
 
-    const savedRooms = loadRooms(user.id);
+    setRoomData(null);
+    setRoomError(null);
 
-    const room = savedRooms.find(
-      item => item.code === code
-    );
-
-    if (!room) {
-      setError(
-        'Room not found. Demo rooms only work in the browser and account where they were created.'
-      );
-      return;
-    }
-
-    setRooms(savedRooms);
     setSearchParams({ code });
-
-    setError('');
-    setNotice(
-      `Joined the demo room as ${viewerName}.`
-    );
+    setRefreshCount(count => count + 1);
   }
 
-  // Open a room from the locally saved room list.
+  // Open a room from the user's directory.
   function openRoom(room) {
-    refreshData();
     setEnteredCode(room.code);
+    setRoomData(null);
+    setRoomError(null);
+
     setSearchParams({ code: room.code });
+    setRefreshCount(count => count + 1);
 
     setError('');
-    setNotice(`Viewing room ${room.code}.`);
+    setNotice('');
   }
 
-  // Return to the room directory.
+  // Leave the current spectator view.
   function leaveRoom() {
     setSearchParams({});
-    setNotice('You left the room view.');
+
+    setRoomData(null);
+    setRoomError(null);
     setError('');
+
+    setNotice('You left the room view.');
+  }
+
+  // Manually retrieve the latest scoreboard.
+  function refreshScoreboard() {
+    setRefreshCount(count => count + 1);
   }
 
   return (
@@ -246,11 +243,11 @@ export function Rooms({ user, session }) {
       <h2>Game Rooms</h2>
 
       <p className="rooms-description">
-        Create a room for your current game or join
-        an existing demo room to watch its scoreboard.
-        Game data is stored on the server, while room
-        codes remain local until the multiplayer
-        service is implemented.
+        Create a room for your current ultimate frisbee
+        game and share its code with other users.
+        Spectators can join from another device to view
+        the scoreboard, player statistics, and
+        play-by-play updates.
       </p>
 
       {/* Create a room */}
@@ -279,10 +276,16 @@ export function Rooms({ user, session }) {
 
         <button
           type="button"
-          disabled={currentGame.id === 'demo'}
+          disabled={
+            currentGame.id === 'demo' ||
+            creating ||
+            directoryLoading
+          }
           onClick={createRoom}
         >
-          Create Room for Current Game
+          {creating
+            ? 'Creating Room...'
+            : 'Create Room for Current Game'}
         </button>
 
         <p className="rooms-muted">
@@ -293,7 +296,7 @@ export function Rooms({ user, session }) {
         </p>
       </section>
 
-      {/* Join a room using its code */}
+      {/* Join a room */}
       <section>
         <h3>Join a Game Room</h3>
 
@@ -315,6 +318,7 @@ export function Rooms({ user, session }) {
               setEnteredCode(
                 event.target.value.toUpperCase()
               );
+
               setError('');
             }}
             required
@@ -342,13 +346,28 @@ export function Rooms({ user, session }) {
         )}
       </section>
 
-      {/* Room directory */}
+      {/* Server-backed room directory */}
       <section>
-        <h3>
-          My Demo Rooms ({rooms.length})
-        </h3>
+        <h3>My Rooms ({rooms.length})</h3>
 
-        {rooms.length === 0 ? (
+        {directoryLoading ? (
+          <p>Loading your rooms...</p>
+        ) : directoryError ? (
+          <>
+            <p className="rooms-error" role="alert">
+              {directoryError}
+            </p>
+
+            <button
+              type="button"
+              onClick={() =>
+                setDirectoryRefresh(count => count + 1)
+              }
+            >
+              Retry
+            </button>
+          </>
+        ) : rooms.length === 0 ? (
           <p>
             No rooms created yet. Start a custom
             matchup and create its first room.
@@ -383,9 +402,10 @@ export function Rooms({ user, session }) {
         )}
       </section>
 
-      {/* Read-only game room */}
+      {/* Read-only spectator room */}
       {selectedCode && (
         <section className="room-view">
+
           <div className="room-view-heading">
             <div>
               <h3>Room: {selectedCode}</h3>
@@ -403,18 +423,31 @@ export function Rooms({ user, session }) {
             </button>
           </div>
 
-          {!selectedRoom ? (
-            <p className="rooms-error">
-              This room does not exist for this
-              account in this browser.
-            </p>
-          ) : !selectedGame ? (
-            <p className="rooms-error">
-              The game data for this room is unavailable.
+          {selectedError ? (
+            <>
+              <p className="rooms-error" role="alert">
+                {selectedError}
+              </p>
+
+              <button
+                type="button"
+                onClick={refreshScoreboard}
+              >
+                Try Again
+              </button>
+            </>
+          ) : !selectedRoom || !selectedGame ? (
+            <p role="status">
+              Loading game room...
             </p>
           ) : (
             <>
               <h4>{selectedRoom.name}</h4>
+
+              <p>
+                Hosted by:{' '}
+                <strong>{selectedRoom.host}</strong>
+              </p>
 
               <p>
                 Location: {selectedGame.location}
@@ -425,13 +458,21 @@ export function Rooms({ user, session }) {
                 <strong>{selectedGame.status}</strong>
               </p>
 
-              {/* Read-only scoreboard */}
+              <p className="rooms-muted">
+                Share room code{' '}
+                <strong>{selectedRoom.code}</strong>
+                {' '}with other DiscTrack users.
+              </p>
+
+              {/* Scoreboard */}
               <div
                 className="room-scoreboard"
                 aria-live="polite"
               >
                 <div>
-                  <span>{selectedGame.teamOne}</span>
+                  <span>
+                    {selectedGame.teamOne}
+                  </span>
 
                   <strong>
                     {selectedGame.teamOneScore}
@@ -439,7 +480,9 @@ export function Rooms({ user, session }) {
                 </div>
 
                 <div>
-                  <span>{selectedGame.teamTwo}</span>
+                  <span>
+                    {selectedGame.teamTwo}
+                  </span>
 
                   <strong>
                     {selectedGame.teamTwoScore}
@@ -447,6 +490,7 @@ export function Rooms({ user, session }) {
                 </div>
               </div>
 
+              {/* Possession */}
               <p>
                 Possession:{' '}
                 <strong>
@@ -458,17 +502,15 @@ export function Rooms({ user, session }) {
 
               <button
                 type="button"
-                onClick={refreshData}
+                onClick={refreshScoreboard}
               >
-                Refresh Room Directory
+                Refresh Scoreboard
               </button>
 
               <p className="rooms-muted">
-                Game data comes from your current
-                server-backed session. Rooms are
-                still stored locally. Reload the
-                page to retrieve changes made in
-                another browser tab.
+                Scoreboard updates are retrieved from
+                the server automatically about every
+                two seconds.
               </p>
 
               {/* Player statistics */}
@@ -512,7 +554,7 @@ export function Rooms({ user, session }) {
                 </div>
               )}
 
-              {/* Read-only event history */}
+              {/* Play-by-play updates */}
               <h4>Play-by-Play</h4>
 
               <ul className="room-events">
