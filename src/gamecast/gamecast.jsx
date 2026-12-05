@@ -617,8 +617,9 @@ export function Gamecast({ session, setSession }) {
 
       <hr />
 
+      {/* implement this later */}
       {/* Game Field */}
-      <section>
+      {/* <section>
         <h3>Game Field</h3>
 
         <table className="game-field">
@@ -659,6 +660,7 @@ export function Gamecast({ session, setSession }) {
       </section>
 
       <hr />
+       */}
 
       {/* Scoreboard */}
       <section>
