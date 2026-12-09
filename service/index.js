@@ -2,6 +2,7 @@ const express = require('express');
 const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
+const DB = require('./database');
 const { registerGameRoutes } = require('./gameRoutes');
 const { registerRoomRoutes } = require('./roomRoutes');
 
@@ -10,9 +11,6 @@ const port = process.argv.length > 2 ? process.argv[2] : 4000;
 
 const authCookieName = 'token';
 const sessionDuration = 1000 * 60 * 60 * 24 * 7;
-
-// Temporary server-side storage
-let users = [];
 
 app.set('trust proxy', 'loopback');
 app.use(express.json({ limit: '1mb' }));
@@ -63,7 +61,7 @@ apiRouter.post('/auth/create', async (req, res) => {
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  if (findUser('email', normalizedEmail)) {
+  if (await DB.getUser(normalizedEmail)) {
     return res.status(409).send({
       msg: 'An account with this email already exists',
     });
@@ -71,25 +69,27 @@ apiRouter.post('/auth/create', async (req, res) => {
 
   const passwordHash = await bcrypt.hash(password, 10);
 
-  // Prevent simultaneous duplicate registrations
-  if (findUser('email', normalizedEmail)) {
-    return res.status(409).send({
-      msg: 'An account with this email already exists',
-    });
-  }
-
   const user = {
     id: randomUUID(),
     name: name.trim(),
     email: normalizedEmail,
     password: passwordHash,
-    token: null,
-    tokenExpires: null,
+    token: randomUUID(),
+    tokenExpires: Date.now() + sessionDuration,
   };
 
-  users.push(user);
+  try {
+    await DB.addUser(user);
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).send({
+        msg: 'An account with this email already exists',
+      });
+    }
+    throw error;
+  }
 
-  createSession(req, res, user);
+  setAuthCookie(req, res, user.token);
 
   res.status(201).send(publicUser(user));
 });
@@ -108,13 +108,10 @@ apiRouter.post('/auth/login', async (req, res) => {
     });
   }
 
-  const user = findUser(
-    'email',
-    email.trim().toLowerCase()
-  );
+  const user = await DB.getUser(email.trim().toLowerCase());
 
   if (user && (await bcrypt.compare(password, user.password))) {
-    createSession(req, res, user);
+    await createSession(req, res, user);
 
     return res.send(publicUser(user));
   }
@@ -125,16 +122,8 @@ apiRouter.post('/auth/login', async (req, res) => {
 });
 
 // Log out
-apiRouter.delete('/auth/logout', (req, res) => {
-  const user = findUser(
-    'token',
-    req.cookies[authCookieName]
-  );
-
-  if (user) {
-    user.token = null;
-    user.tokenExpires = null;
-  }
+apiRouter.delete('/auth/logout', async (req, res) => {
+  await DB.removeSession(req.cookies[authCookieName]);
 
   res.clearCookie(authCookieName, {
     secure: req.secure,
@@ -153,9 +142,9 @@ apiRouter.get('/auth/me', verifyAuth, (req, res) => {
 });
 
 // Authentication middleware
-function verifyAuth(req, res, next) {
+async function verifyAuth(req, res, next) {
   const token = req.cookies[authCookieName];
-  const user = findUser('token', token);
+  const user = await DB.getUserByToken(token);
 
   if (!user || user.tokenExpires <= Date.now()) {
     return res.status(401).send({
@@ -169,18 +158,11 @@ function verifyAuth(req, res, next) {
 }
 
 // Create a new authentication session
-function createSession(req, res, user) {
-  user.token = randomUUID();
-  user.tokenExpires = Date.now() + sessionDuration;
-
-  setAuthCookie(req, res, user.token);
-}
-
-// Find a user by a specific field
-function findUser(field, value) {
-  if (!value) return null;
-
-  return users.find((user) => user[field] === value);
+async function createSession(req, res, user) {
+  const token = randomUUID();
+  const tokenExpires = Date.now() + sessionDuration;
+  await DB.updateSession(user.id, token, tokenExpires);
+  setAuthCookie(req, res, token);
 }
 
 // Return only information safe for the frontend
@@ -229,6 +211,14 @@ app.use((err, req, res, next) => {
   });
 });
 
-app.listen(port, () => {
-  console.log(`DiscTrack service listening on port ${port}`);
+async function start() {
+  await DB.connect();
+  app.listen(port, () => {
+    console.log(`DiscTrack service listening on port ${port}`);
+  });
+}
+
+start().catch(error => {
+  console.error('Unable to start DiscTrack database:', error.name);
+  process.exit(1);
 });
