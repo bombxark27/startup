@@ -132,9 +132,9 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
 - [x] I completed the prerequisites for this deliverable (Simon deployed, GitHub link, Git commits)
-- [ ] **Stores data in MongoDB** - I did not complete this part of the deliverable.
-- [ ] **Stores credentials in MongoDB** - I did not complete this part of the deliverable.
-<!--
+- [x] **Stores data in MongoDB** - I connected my Express backend to MongoDB Atlas and replaced temporary server-side storage with persistent database collections. Current games, game history, scores, player statistics, play-by-play updates, and multiplayer rooms are stored in MongoDB and retrieved through backend service endpoints.
+- [x] **Stores credentials in MongoDB** - I implemented persistent user authentication by storing user accounts, BCrypt password hashes, and expiring authentication tokens in MongoDB. Registration, login, logout, and authentication middleware use the database to verify user credentials and restrict access to private application data.
+
 ## 🚀 WebSocket deliverable
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
@@ -144,4 +144,4 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 - [ ] **Frontend makes WebSocket connection** - I did not complete this part of the deliverable.
 - [ ] **Data sent over WebSocket connection** - I did not complete this part of the deliverable.
 - [ ] **WebSocket data displayed** - I did not complete this part of the deliverable.
-- [ ] **Application is fully functional** - I did not complete this part of the deliverable. -->
+- [ ] **Application is fully functional** - I did not complete this part of the deliverable.
