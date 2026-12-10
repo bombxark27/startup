@@ -1,25 +1,14 @@
 const { randomInt } = require('node:crypto');
-const { getGameSession } = require('./gameRoutes');
-
-// Temporary server-side room storage.
-const rooms = new Map();
+const DB = require('./database');
 
 const CODE_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-// Generate a unique six-character room code.
+// Generate a candidate code; MongoDB's unique index prevents collisions.
 function generateRoomCode() {
-  let code;
-
-  do {
-    code = '';
-
-    for (let i = 0; i < 6; i++) {
-      code += CODE_CHARACTERS[
-        randomInt(CODE_CHARACTERS.length)
-      ];
-    }
-  } while (rooms.has(code));
-
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CODE_CHARACTERS[randomInt(CODE_CHARACTERS.length)];
+  }
   return code;
 }
 
@@ -35,8 +24,8 @@ function publicRoom(room) {
 }
 
 // Retrieve the host's latest saved game.
-function findRoomGame(room) {
-  const session = getGameSession(room.hostId);
+async function findRoomGame(room) {
+  const session = await DB.getGameSession(room.hostId);
 
   if (session.currentGame?.id === room.gameId) {
     return session.currentGame;
@@ -78,23 +67,18 @@ function publicGame(game) {
 function registerRoomRoutes(apiRouter, verifyAuth) {
 
   // Retrieve rooms created by the authenticated user.
-  apiRouter.get('/rooms', verifyAuth, (req, res) => {
-    const myRooms = Array.from(rooms.values())
-      .filter(room => room.hostId === req.user.id)
-      .sort((a, b) =>
-        b.createdAt.localeCompare(a.createdAt)
-      )
-      .map(publicRoom);
+  apiRouter.get('/rooms', verifyAuth, async (req, res) => {
+    const myRooms = (await DB.getRooms(req.user.id)).map(publicRoom);
 
     res.set('Cache-Control', 'no-store');
     res.json(myRooms);
   });
 
   // Create a room for the user's current game.
-  apiRouter.post('/rooms', verifyAuth, (req, res) => {
+  apiRouter.post('/rooms', verifyAuth, async (req, res) => {
     const { gameId } = req.body || {};
 
-    const session = getGameSession(req.user.id);
+    const session = await DB.getGameSession(req.user.id);
     const game = session.currentGame;
 
     if (!game || game.id === 'demo') {
@@ -110,32 +94,37 @@ function registerRoomRoutes(apiRouter, verifyAuth) {
     }
 
     // Reuse an existing room for the same game.
-    const existingRoom = Array.from(rooms.values())
-      .find(room =>
-        room.hostId === req.user.id &&
-        room.gameId === game.id
-      );
-
+    const existingRoom = await DB.getRoomForGame(req.user.id, game.id);
     if (existingRoom) {
       return res.json(publicRoom(existingRoom));
     }
 
-    const room = {
-      code: generateRoomCode(),
-      gameId: game.id,
-      hostId: req.user.id,
-      host: req.user.name,
-      name: `${game.teamOne} vs ${game.teamTwo}`,
-      createdAt: new Date().toISOString(),
-    };
+    // Retry if two requests generate the same code concurrently.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const room = {
+        code: generateRoomCode(),
+        gameId: game.id,
+        hostId: req.user.id,
+        host: req.user.name,
+        name: `${game.teamOne} vs ${game.teamTwo}`,
+        createdAt: new Date().toISOString(),
+      };
 
-    rooms.set(room.code, room);
+      try {
+        await DB.addRoom(room);
+        return res.status(201).json(publicRoom(room));
+      } catch (error) {
+        if (error.code !== 11000) throw error;
+        const existing = await DB.getRoomForGame(req.user.id, game.id);
+        if (existing) return res.json(publicRoom(existing));
+      }
+    }
 
-    res.status(201).json(publicRoom(room));
+    return res.status(503).json({ msg: 'Unable to create a room. Try again.' });
   });
 
   // Join or refresh a spectator room.
-  apiRouter.get('/rooms/:code', verifyAuth, (req, res) => {
+  apiRouter.get('/rooms/:code', verifyAuth, async (req, res) => {
     const code = req.params.code
       .trim()
       .toUpperCase();
@@ -146,7 +135,7 @@ function registerRoomRoutes(apiRouter, verifyAuth) {
       });
     }
 
-    const room = rooms.get(code);
+    const room = await DB.getRoom(code);
 
     if (!room) {
       return res.status(404).json({
@@ -154,7 +143,7 @@ function registerRoomRoutes(apiRouter, verifyAuth) {
       });
     }
 
-    const game = findRoomGame(room);
+    const game = await findRoomGame(room);
 
     if (!game) {
       return res.status(404).json({
