@@ -1,4 +1,4 @@
-const gameSessions = new Map();
+const DB = require('./database');
 
 function nonEmptyString(value) {
   return typeof value === 'string' &&
@@ -62,26 +62,18 @@ function validSession(session) {
     session.history.every(validGame);
 }
 
-// Retrieve a user's game session.
-function getGameSession(userId) {
-  return gameSessions.get(userId) || {
-    currentGame: null,
-    history: [],
-  };
-}
-
 // Register game-related API endpoints.
 function registerGameRoutes(apiRouter, verifyAuth) {
 
   // Retrieve the authenticated user's games.
-  apiRouter.get('/games/session', verifyAuth, (req, res) => {
+  apiRouter.get('/games/session', verifyAuth, async (req, res) => {
     res.set('Cache-Control', 'no-store');
 
-    res.json(getGameSession(req.user.id));
+    res.json(await DB.getGameSession(req.user.id));
   });
 
   // Save the authenticated user's games.
-  apiRouter.put('/games/session', verifyAuth, (req, res) => {
+  apiRouter.put('/games/session', verifyAuth, async (req, res) => {
     if (!validSession(req.body)) {
       return res.status(400).json({
         msg: 'Invalid game session data',
@@ -93,7 +85,7 @@ function registerGameRoutes(apiRouter, verifyAuth) {
       history: req.body.history,
     };
 
-    gameSessions.set(req.user.id, session);
+    await DB.saveGameSession(req.user.id, session);
 
     res.json(session);
   });
@@ -101,5 +93,4 @@ function registerGameRoutes(apiRouter, verifyAuth) {
 
 module.exports = {
   registerGameRoutes,
-  getGameSession,
 };
